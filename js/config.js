@@ -1,8 +1,8 @@
 // =========================================================================
 // 1. SUPABASE CONFIGURATION & GLOBAL STATE
 // =========================================================================
-const SUPABASE_URL = 'https://tryrdgbfbwksbifbhplx.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_ZZOaaroysVmrCsKBvZtn1w_oyqLClxq';
+const SUPABASE_URL = 'https://sasxxfmvqwdeaqtucxti.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_eTB0PqFfh5oBG7Cyl_x6uA_iqUf1OfF';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // Global State
