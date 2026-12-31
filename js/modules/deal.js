@@ -1,5 +1,5 @@
 // =========================================================================
-// MODULE 3: DEAL01 (CLEAN DEFAULTS + UNIT IN DEAL TAB + LIVE INVOICE TOTAL)
+// MODULE 3: DEAL01 (FINAL: DROPDOWN ITEMS + AUTO HSN/PRICE/GST + LIVE TOTAL)
 // =========================================================================
 let activeDealCode = '';
 let editingDealDbId = null;
@@ -25,18 +25,6 @@ async function getNextInvoiceNo() {
     return `ATS/2026-27/${maxNum + 1}`;
 }
 
-function ensureItemsDatalist() {
-    let dl = document.getElementById('deal-items-datalist');
-    if (!dl) {
-        dl = document.createElement('datalist');
-        dl.id = 'deal-items-datalist';
-        document.body.appendChild(dl);
-    }
-    dl.innerHTML = dealItemsMaster.map(item =>
-        `<option value="${(item.name || '').replace(/"/g, '&quot;')}">${item.hsn_code ? 'HSN: ' + item.hsn_code + ' | ' : ''}₹${item.selling_price || 0}</option>`
-    ).join('');
-}
-
 async function initDEAL01() {
     const badge = document.getElementById('deal-code-badge');
     if (!badge) return;
@@ -48,14 +36,12 @@ async function initDEAL01() {
 
     const allParties = parties || [];
     dealItemsMaster = masterItems || [];
-    ensureItemsDatalist();
 
     const clients = allParties.filter(p => p.type === 'CLIENT');
     dealVendorsList = allParties.filter(p => p.type === 'VENDOR');
 
     const clientSel = document.getElementById('d-client');
     if (clientSel) {
-        // Default blank option — 'IOCL (Add in CLI01)' hata diya gaya hai
         clientSel.innerHTML =
             `<option value="">-- Select Client --</option>` +
             clients.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
@@ -167,7 +153,7 @@ function updateInvestItem(idx, field, val) {
 
     if (field === 'desc') {
         it.desc = val;
-        // Auto-fill from items_summary if exact item name matches
+        // Auto-fill from items_summary when item is selected from dropdown
         const matched = dealItemsMaster.find(m =>
             (m.name || '').trim().toLowerCase() === val.trim().toLowerCase()
         );
@@ -182,9 +168,17 @@ function updateInvestItem(idx, field, val) {
                 const b = Number(it.buyRate || 0);
                 it.marginPct = b > 0 ? Number((((sellPrice - b) / b) * 100).toFixed(2)) : '';
             }
-            renderInvestTab();
-            renderDealTab();
+        } else {
+            // Reset fields if user clears dropdown back to default
+            it.hsn = '';
+            it.unit = '';
+            it.buyRate = '';
+            it.gstPct = '';
+            it.sellRate = '';
+            it.marginPct = '';
         }
+        renderInvestTab();
+        renderDealTab();
     }
     if (field === 'hsn') it.hsn = val;
     if (field === 'buyRate') {
@@ -242,18 +236,33 @@ function updateDealItem(idx, field, val) {
     syncDealSummary();
 }
 
-// 1. INVESTMENT TAB (Unit column yahan se hata diya gaya hai)
+// 1. INVESTMENT TAB (Material Description Dropdown from items_summary)
 function renderInvestTab() {
     const tbody = document.getElementById('invest-items-body');
     if (!tbody) return;
+
+    const itemOptions = (selectedDesc) => {
+        const defaultOpt = `<option value="">-- Select Item (from Items Summary) --</option>`;
+        if (!dealItemsMaster || dealItemsMaster.length === 0) {
+            return defaultOpt + `<option value="" disabled>No items found (Add in ITEM01)</option>`;
+        }
+        return defaultOpt + dealItemsMaster.map(m => {
+            const safeName = (m.name || '').replace(/"/g, '&quot;');
+            const isSelected = (m.name || '').trim().toLowerCase() === (selectedDesc || '').trim().toLowerCase();
+            return `<option value="${safeName}" ${isSelected ? 'selected' : ''}>${safeName}${m.hsn_code ? ' (HSN: ' + m.hsn_code + ')' : ''}</option>`;
+        }).join('');
+    };
+
     tbody.innerHTML = dealItemsState.map((it, idx) => `
         <tr class="hover:bg-slate-50">
             <td class="p-2 text-center font-bold text-slate-400">${idx + 1}</td>
             <td class="p-2">
-                <input type="text" list="deal-items-datalist" value="${(it.desc || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'desc', this.value)" placeholder="Select or type item name..." class="w-full p-2 border rounded-lg">
+                <select onchange="updateInvestItem(${idx}, 'desc', this.value)" class="w-full p-2 border rounded-lg bg-white text-xs font-medium">
+                    ${itemOptions(it.desc)}
+                </select>
             </td>
             <td class="p-2">
-                <input type="text" value="${(it.hsn || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'hsn', this.value)" placeholder="HSN Code" class="w-full p-2 border rounded-lg text-center font-mono">
+                <input type="text" value="${(it.hsn || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'hsn', this.value)" placeholder="Auto HSN" class="w-full p-2 border rounded-lg text-center font-mono bg-slate-50">
             </td>
             <td class="p-2">
                 <input type="number" step="0.01" value="${it.buyRate === '' ? '' : it.buyRate}" oninput="updateInvestItem(${idx}, 'buyRate', this.value)" placeholder="0.00" class="w-full p-2 border rounded-lg text-right font-mono font-bold">
@@ -271,7 +280,7 @@ function renderInvestTab() {
     `).join('');
 }
 
-// 2. DEAL TAB (Unit dropdown yahan shift kar diya gaya hai)
+// 2. DEAL TAB (Unit dropdown here + Live Profit Calculation)
 function renderDealTab() {
     const tbody = document.getElementById('deal-selling-body');
     if (!tbody) return;
@@ -291,7 +300,7 @@ function renderDealTab() {
         const totalProfit = unitProfit * q;
         return `
             <tr class="hover:bg-emerald-50/40">
-                <td class="p-2.5 font-semibold text-slate-800">${it.desc || `<span class="text-slate-400 italic">Item ${idx + 1} (Add name in Investment)</span>`}</td>
+                <td class="p-2.5 font-semibold text-slate-800">${it.desc || `<span class="text-slate-400 italic">Item ${idx + 1} (Select in Investment)</span>`}</td>
                 <td class="p-2.5 text-right font-mono text-slate-600">${formatINR(b)}</td>
                 <td class="p-2">
                     <select onchange="updateDealItem(${idx}, 'vendorName', this.value)" class="w-full p-1.5 border rounded-lg bg-white text-xs font-medium">
