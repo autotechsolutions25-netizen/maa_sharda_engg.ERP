@@ -6,14 +6,50 @@
         </h3>
         <form onsubmit="saveItem(event)" class="space-y-3 text-sm">
             <input type="hidden" id="item-id">
+
             <div>
                 <label class="block text-xs font-bold text-slate-600">Item Name</label>
-                <input type="text" id="item-name" placeholder="e.g. Hydraulic Pipe / Motor" class="w-full mt-1 p-2 border rounded-lg bg-white" required>
+                <input type="text" id="item-name" oninput="syncHsnSearchHint(this.value)" placeholder="e.g. Copper Wire, Hydraulic Pipe" class="w-full mt-1 p-2 border rounded-lg bg-white" required>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600">Unit (Optional)</label>
-                <input type="text" id="item-unit" placeholder="PCS / MTR / KG / NOS" value="PCS" class="w-full mt-1 p-2 border rounded-lg bg-white uppercase">
+
+            <!-- Live Searchable HSN Dropdown -->
+            <div class="relative">
+                <div class="flex justify-between items-center">
+                    <label class="block text-xs font-bold text-slate-600">HSN / SAC Code</label>
+                    <button type="button" onclick="searchHsnOnGoogle()" class="text-[11px] font-semibold text-blue-600 hover:underline">
+                        <i class="fab fa-google mr-1"></i>Check on Google
+                    </button>
+                </div>
+                <input
+                    type="text"
+                    id="item-hsn"
+                    oninput="filterHsnDropdown(this.value)"
+                    onfocus="filterHsnDropdown(this.value)"
+                    placeholder="Type wire, pipe, motor, 8544..."
+                    autocomplete="off"
+                    class="w-full mt-1 p-2 border rounded-lg bg-white font-mono"
+                >
+                <!-- Dropdown List -->
+                <div id="hsn-dropdown" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-lg shadow-xl divide-y divide-slate-100 text-xs"></div>
             </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600">Unit</label>
+                    <input type="text" id="item-unit" placeholder="PCS / MTR / KG" value="PCS" class="w-full mt-1 p-2 border rounded-lg bg-white uppercase">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600">Default GST %</label>
+                    <select id="item-gst" class="w-full mt-1 p-2 border rounded-lg bg-white">
+                        <option value="0">0% (Exempt)</option>
+                        <option value="5">5%</option>
+                        <option value="12">12%</option>
+                        <option value="18" selected>18%</option>
+                        <option value="28">28%</option>
+                    </select>
+                </div>
+            </div>
+
             <div>
                 <label class="block text-xs font-bold text-slate-600">Cost Price (₹)</label>
                 <input type="number" step="0.01" id="item-cost" placeholder="0.00" class="w-full mt-1 p-2 border rounded-lg bg-white" required>
@@ -26,6 +62,7 @@
                 <label class="block text-xs font-bold text-slate-600">Last Selling Price (₹)</label>
                 <input type="number" step="0.01" id="item-last-sell" placeholder="0.00" class="w-full mt-1 p-2 border rounded-lg bg-white">
             </div>
+
             <div class="flex gap-2 pt-1">
                 <button type="submit" id="btn-save-item" class="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-bold hover:bg-blue-700">
                     Save Item
@@ -39,18 +76,19 @@
 
     <!-- Right Table: Items Summary List -->
     <div class="lg:col-span-2 border border-slate-200 rounded-xl overflow-hidden bg-white">
-        <div class="bg-slate-50 px-4 py-3 border-b flex justify-between items-center">
+        <div class="bg-slate-50 px-4 py-3 border-b flex justify-between items-center gap-2">
             <span class="font-bold text-sm text-slate-700">Items Summary & Rates</span>
-            <input type="text" id="item-search" oninput="filterItems()" placeholder="Search item..." class="text-xs px-3 py-1.5 border rounded-lg bg-white w-44">
+            <input type="text" id="item-search" oninput="filterItems()" placeholder="Search item / HSN..." class="text-xs px-3 py-1.5 border rounded-lg bg-white w-48">
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs md:text-sm">
                 <thead class="bg-slate-100 text-xs uppercase text-slate-600">
                     <tr>
                         <th class="p-3">Item Name</th>
-                        <th class="p-3 text-right">Cost Price</th>
-                        <th class="p-3 text-right">Selling Price</th>
-                        <th class="p-3 text-right">Last Selling Price</th>
+                        <th class="p-3">HSN / GST</th>
+                        <th class="p-3 text-right">Cost</th>
+                        <th class="p-3 text-right">Selling</th>
+                        <th class="p-3 text-right">Last Sell</th>
                         <th class="p-3 text-center">Action</th>
                     </tr>
                 </thead>
