@@ -1,5 +1,5 @@
 // =========================================================================
-// MODULE 3: DEAL01 (MSE/27-28/NO + BLANK DEFAULTS + ROUND OFF CHECKBOX)
+// MODULE 3: DEAL01 (MSE/27-28/NO + ROUND OFF + ADVANCE / FULL PAYMENT)
 // =========================================================================
 let activeDealCode = '';
 let editingDealDbId = null;
@@ -45,7 +45,6 @@ function toggleRoundOff() {
     syncDealSummary();
 }
 
-
 function togglePaymentMode(source) {
     const advChk = document.getElementById('d-adv-enable');
     const fullChk = document.getElementById('d-full-paid');
@@ -61,12 +60,12 @@ function togglePaymentMode(source) {
 
     if (advChk.checked) {
         inp.disabled = false;
-        inp.classList.remove('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed');
+        inp.classList.remove('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed', 'bg-emerald-100', 'text-emerald-900', 'border-emerald-500');
         inp.classList.add('bg-white', 'text-slate-900', 'border-blue-500', 'ring-1', 'ring-blue-200');
-        inp.focus();
+        if (source === 'ADV') inp.focus();
     } else if (fullChk.checked) {
         inp.disabled = true;
-        inp.classList.remove('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed');
+        inp.classList.remove('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed', 'bg-white', 'text-slate-900', 'border-blue-500', 'ring-1', 'ring-blue-200');
         inp.classList.add('bg-emerald-100', 'text-emerald-900', 'border-emerald-500');
     } else {
         inp.disabled = true;
@@ -134,6 +133,9 @@ async function initDEAL01() {
 
     const rChk = document.getElementById('d-roundoff-enable');
     const rInp = document.getElementById('d-roundoff-val');
+    const advChk = document.getElementById('d-adv-enable');
+    const fullChk = document.getElementById('d-full-paid');
+    const recInp = document.getElementById('d-received-val');
 
     const editId = localStorage.getItem('edit_deal_id');
     if (editId) {
@@ -160,6 +162,26 @@ async function initDEAL01() {
                 rChk.checked = savedRoundOff !== 0;
                 rInp.value = savedRoundOff !== 0 ? savedRoundOff : '';
                 toggleRoundOff();
+            }
+
+            // Restore Advance / Full Payment Received state
+            const savedReceived = Number(existing.received_amount || 0);
+            const savedGross = Number(existing.sell_gross_total || 0);
+            if (advChk && fullChk && recInp) {
+                if (savedReceived > 0 && savedGross > 0 && Math.abs(savedReceived - savedGross) < 0.01) {
+                    fullChk.checked = true;
+                    advChk.checked = false;
+                    recInp.value = savedReceived.toFixed(2);
+                } else if (savedReceived > 0) {
+                    advChk.checked = true;
+                    fullChk.checked = false;
+                    recInp.value = savedReceived;
+                } else {
+                    advChk.checked = false;
+                    fullChk.checked = false;
+                    recInp.value = '';
+                }
+                togglePaymentMode();
             }
 
             dealItemsState = (existing.items || []).map(it => ({
@@ -195,6 +217,13 @@ async function initDEAL01() {
         rChk.checked = false;
         rInp.value = '';
         toggleRoundOff();
+    }
+
+    if (advChk && fullChk && recInp) {
+        advChk.checked = false;
+        fullChk.checked = false;
+        recInp.value = '';
+        togglePaymentMode();
     }
 
     dealItemsState = [{
@@ -436,6 +465,23 @@ function syncDealSummary() {
     const netProfit = totalSellBase - totalEffectiveBuy;
     const invoiceGrandTotal = totalSellBase + totalSellGst + roundOffVal;
 
+    // Payment Received / Advance calculation
+    const advChk = document.getElementById('d-adv-enable');
+    const fullChk = document.getElementById('d-full-paid');
+    const recInp = document.getElementById('d-received-val');
+    let receivedAmount = 0;
+
+    if (fullChk && fullChk.checked) {
+        receivedAmount = invoiceGrandTotal;
+        if (recInp) recInp.value = invoiceGrandTotal.toFixed(2);
+    } else if (advChk && advChk.checked && recInp && recInp.value !== '') {
+        receivedAmount = Number(recInp.value || 0);
+    }
+
+    const balanceDue = Math.max(0, invoiceGrandTotal - receivedAmount);
+    const liveBalEl = document.getElementById('deal-live-balance');
+    if (liveBalEl) liveBalEl.innerText = formatINR(balanceDue);
+
     const liveBasicEl = document.getElementById('deal-live-basic-total');
     if (liveBasicEl) liveBasicEl.innerText = formatINR(totalSellBase);
     const liveTotalEl = document.getElementById('deal-live-invoice-total');
@@ -446,7 +492,7 @@ function syncDealSummary() {
     document.getElementById('sum-effective-cost').innerText = formatINR(totalEffectiveBuy);
     document.getElementById('sum-freight-note').innerText = `Base Cost + ${formatINR(extraCost)} Freight`;
     document.getElementById('sum-client-gross').innerText = formatINR(invoiceGrandTotal);
-    document.getElementById('sum-client-base').innerText = `Base: ${formatINR(totalSellBase)} + GST: ${formatINR(totalSellGst)}${roundOffVal !== 0 ? ` + Round Off: ${formatINR(roundOffVal)}` : ''}`;
+    document.getElementById('sum-client-base').innerText = `Base: ${formatINR(totalSellBase)} + GST: ${formatINR(totalSellGst)}${roundOffVal !== 0 ? ` + Round Off: ${formatINR(roundOffVal)}` : ''}${receivedAmount > 0 ? ` | Paid: ${formatINR(receivedAmount)}` : ''}`;
     document.getElementById('sum-net-profit').innerText = formatINR(netProfit);
     document.getElementById('sum-profit-pct').innerText = `Net Margin: ${totalSellBase > 0 ? ((netProfit / totalSellBase) * 100).toFixed(1) : 0}%`;
     document.getElementById('sum-header-client').innerText = `${clientName || 'No Client'} ${clientPo ? '| PO: ' + clientPo : ''}`;
@@ -459,6 +505,7 @@ function syncDealSummary() {
         work_desc: workDesc,
         transport: transport,
         round_off: roundOffVal,
+        received_amount: receivedAmount,
         terms: dealTermsState.map(t => (t || '').trim()).filter(Boolean),
         vendor_name: uniqueVendors.length === 1 ? uniqueVendors[0] : (uniqueVendors.length > 1 ? 'Multiple Vendors' : 'N/A'),
         buy_gst_mode: buyMode,
