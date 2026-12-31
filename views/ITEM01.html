@@ -12,10 +12,10 @@
                 <input type="text" id="item-name" oninput="syncHsnSearchHint(this.value)" placeholder="e.g. Copper Wire, Hydraulic Pipe" class="w-full mt-1 p-2 border rounded-lg bg-white" required>
             </div>
 
-            <!-- Live Searchable HSN Dropdown -->
+            <!-- Live Searchable 6+ Digit HSN Dropdown -->
             <div class="relative">
                 <div class="flex justify-between items-center">
-                    <label class="block text-xs font-bold text-slate-600">HSN / SAC Code</label>
+                    <label class="block text-xs font-bold text-slate-600">HSN / SAC Code (Min 6 Digits)</label>
                     <button type="button" onclick="searchHsnOnGoogle()" class="text-[11px] font-semibold text-blue-600 hover:underline">
                         <i class="fab fa-google mr-1"></i>Check on Google
                     </button>
@@ -25,9 +25,14 @@
                     id="item-hsn"
                     oninput="filterHsnDropdown(this.value)"
                     onfocus="filterHsnDropdown(this.value)"
-                    placeholder="Type wire, pipe, motor, 8544..."
+                    placeholder="Type wire, pipe, motor, 854449..."
+                    minlength="6"
+                    maxlength="8"
+                    pattern="\d{6,8}"
+                    title="HSN / SAC Code minimum 6 digits ka hona chahiye (6 ya 8 digits)"
                     autocomplete="off"
                     class="w-full mt-1 p-2 border rounded-lg bg-white font-mono"
+                    required
                 >
                 <!-- Dropdown List -->
                 <div id="hsn-dropdown" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-lg shadow-xl divide-y divide-slate-100 text-xs"></div>
@@ -36,7 +41,23 @@
             <div class="grid grid-cols-2 gap-2">
                 <div>
                     <label class="block text-xs font-bold text-slate-600">Unit</label>
-                    <input type="text" id="item-unit" placeholder="PCS / MTR / KG" value="PCS" class="w-full mt-1 p-2 border rounded-lg bg-white uppercase">
+                    <select id="item-unit" class="w-full mt-1 p-2 border rounded-lg bg-white font-semibold" required>
+                        <option value="No's">No's</option>
+                        <option value="Mtr">Mtr</option>
+                        <option value="Ltr">Ltr</option>
+                        <option value="Lumsum">Lumsum</option>
+                        <option value="Job">Job</option>
+                        <option value="Kg">Kg</option>
+                        <option value="Set">Set</option>
+                        <option value="Pcs">Pcs</option>
+                        <option value="Box">Box</option>
+                        <option value="Pair">Pair</option>
+                        <option value="Sq.Mtr">Sq.Mtr</option>
+                        <option value="Sq.Ft">Sq.Ft</option>
+                        <option value="Ton">Ton</option>
+                        <option value="Bag">Bag</option>
+                        <option value="Roll">Roll</option>
+                    </select>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600">Default GST %</label>
@@ -58,10 +79,11 @@
                 <label class="block text-xs font-bold text-slate-600">Selling Price (₹)</label>
                 <input type="number" step="0.01" id="item-sell" placeholder="0.00" class="w-full mt-1 p-2 border rounded-lg bg-white" required>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600">Last Selling Price (₹)</label>
-                <input type="number" step="0.01" id="item-last-sell" placeholder="0.00" class="w-full mt-1 p-2 border rounded-lg bg-white">
-            </div>
+
+            <p class="text-[11px] text-slate-500 bg-blue-50 border border-blue-100 rounded-lg p-2">
+                <i class="fas fa-info-circle text-blue-600 mr-1"></i>
+                <b>Last Selling Price</b> automatic update hoga jab aap is item ka invoice generate karenge.
+            </p>
 
             <div class="flex gap-2 pt-1">
                 <button type="submit" id="btn-save-item" class="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-bold hover:bg-blue-700">
@@ -88,7 +110,7 @@
                         <th class="p-3">HSN / GST</th>
                         <th class="p-3 text-right">Cost</th>
                         <th class="p-3 text-right">Selling</th>
-                        <th class="p-3 text-right">Last Sell</th>
+                        <th class="p-3 text-right">Last Sell (Auto)</th>
                         <th class="p-3 text-center">Action</th>
                     </tr>
                 </thead>
