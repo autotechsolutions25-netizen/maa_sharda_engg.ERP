@@ -1,12 +1,12 @@
 // =========================================================================
-// MODULE 3: DEAL01 (MSE/27-28/NO + TERMS + TRANSPORT + LIVE BASIC & TOTAL)
+// MODULE 3: DEAL01 (MSE/27-28/NO + BLANK DEFAULTS + ROUND OFF CHECKBOX)
 // =========================================================================
 let activeDealCode = '';
 let editingDealDbId = null;
 let dealItemsState = [];
 let dealVendorsList = [];
 let dealItemsMaster = [];
-let dealTermsState = ['Goods once sold will not be taken back or exchanged.'];
+let dealTermsState = ['']; // Blank default
 
 const UNIT_OPTIONS = ["No's", "Mtr", "Ltr", "Lumsum", "Job", "Kg", "Set", "Pcs", "Box", "Pair", "Sq.Mtr", "Sq.Ft", "Ton", "Bag", "Roll"];
 
@@ -24,6 +24,25 @@ async function getNextInvoiceNo() {
         });
     }
     return `MSE/27-28/${maxNum + 1}`;
+}
+
+function toggleRoundOff() {
+    const chk = document.getElementById('d-roundoff-enable');
+    const inp = document.getElementById('d-roundoff-val');
+    if (!chk || !inp) return;
+
+    if (chk.checked) {
+        inp.disabled = false;
+        inp.classList.remove('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed');
+        inp.classList.add('bg-white', 'text-slate-900', 'border-emerald-500', 'ring-1', 'ring-emerald-200');
+        inp.focus();
+    } else {
+        inp.disabled = true;
+        inp.value = '';
+        inp.classList.add('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed');
+        inp.classList.remove('bg-white', 'text-slate-900', 'border-emerald-500', 'ring-1', 'ring-emerald-200');
+    }
+    syncDealSummary();
 }
 
 function renderDealTerms() {
@@ -81,6 +100,9 @@ async function initDEAL01() {
             clients.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
     }
 
+    const rChk = document.getElementById('d-roundoff-enable');
+    const rInp = document.getElementById('d-roundoff-val');
+
     const editId = localStorage.getItem('edit_deal_id');
     if (editId) {
         localStorage.removeItem('edit_deal_id');
@@ -94,12 +116,20 @@ async function initDEAL01() {
             const wdEl = document.getElementById('d-work-desc');
             if (wdEl) wdEl.value = existing.work_desc || '';
             const trEl = document.getElementById('d-transport');
-            if (trEl) trEl.value = existing.transport || 'material delivered';
+            if (trEl) trEl.value = existing.transport || '';
             dealTermsState = Array.isArray(existing.terms) && existing.terms.length > 0
                 ? [...existing.terms]
-                : ['Goods once sold will not be taken back or exchanged.'];
+                : [''];
             document.getElementById('d-buy-mode').value = existing.buy_gst_mode || 'WITH_GST';
             document.getElementById('d-extra-cost').value = existing.extra_cost || 0;
+
+            const savedRoundOff = Number(existing.round_off || 0);
+            if (rChk && rInp) {
+                rChk.checked = savedRoundOff !== 0;
+                rInp.value = savedRoundOff !== 0 ? savedRoundOff : '';
+                toggleRoundOff();
+            }
+
             dealItemsState = (existing.items || []).map(it => ({
                 desc: it.desc || '',
                 hsn: it.hsn || '',
@@ -126,8 +156,14 @@ async function initDEAL01() {
     const wdEl = document.getElementById('d-work-desc');
     if (wdEl) wdEl.value = '';
     const trEl = document.getElementById('d-transport');
-    if (trEl) trEl.value = 'material delivered';
-    dealTermsState = ['Goods once sold will not be taken back or exchanged.'];
+    if (trEl) trEl.value = '';
+    dealTermsState = [''];
+
+    if (rChk && rInp) {
+        rChk.checked = false;
+        rInp.value = '';
+        toggleRoundOff();
+    }
 
     dealItemsState = [{
         desc: '',
@@ -327,7 +363,11 @@ function syncDealSummary() {
     const clientName = document.getElementById('d-client').value || '';
     const clientPo = document.getElementById('d-po').value || '';
     const workDesc = (document.getElementById('d-work-desc')?.value || '').trim();
-    const transport = (document.getElementById('d-transport')?.value || 'material delivered').trim();
+    const transport = (document.getElementById('d-transport')?.value || '').trim();
+
+    const rChk = document.getElementById('d-roundoff-enable');
+    const rInp = document.getElementById('d-roundoff-val');
+    const roundOffVal = (rChk && rChk.checked && rInp && rInp.value !== '') ? Number(rInp.value) : 0;
 
     let totalVendorCash = 0, totalItc = 0, totalEffectiveBuy = 0, totalSellBase = 0, totalSellGst = 0;
     const uniqueVendors = [...new Set(dealItemsState.map(i => i.vendorName).filter(Boolean))];
@@ -362,7 +402,7 @@ function syncDealSummary() {
     totalEffectiveBuy += extraCost;
     totalVendorCash += extraCost;
     const netProfit = totalSellBase - totalEffectiveBuy;
-    const invoiceGrandTotal = totalSellBase + totalSellGst;
+    const invoiceGrandTotal = totalSellBase + totalSellGst + roundOffVal;
 
     const liveBasicEl = document.getElementById('deal-live-basic-total');
     if (liveBasicEl) liveBasicEl.innerText = formatINR(totalSellBase);
@@ -374,7 +414,7 @@ function syncDealSummary() {
     document.getElementById('sum-effective-cost').innerText = formatINR(totalEffectiveBuy);
     document.getElementById('sum-freight-note').innerText = `Base Cost + ${formatINR(extraCost)} Freight`;
     document.getElementById('sum-client-gross').innerText = formatINR(invoiceGrandTotal);
-    document.getElementById('sum-client-base').innerText = `Base: ${formatINR(totalSellBase)} + GST: ${formatINR(totalSellGst)}`;
+    document.getElementById('sum-client-base').innerText = `Base: ${formatINR(totalSellBase)} + GST: ${formatINR(totalSellGst)}${roundOffVal !== 0 ? ` + Round Off: ${formatINR(roundOffVal)}` : ''}`;
     document.getElementById('sum-net-profit').innerText = formatINR(netProfit);
     document.getElementById('sum-profit-pct').innerText = `Net Margin: ${totalSellBase > 0 ? ((netProfit / totalSellBase) * 100).toFixed(1) : 0}%`;
     document.getElementById('sum-header-client').innerText = `${clientName || 'No Client'} ${clientPo ? '| PO: ' + clientPo : ''}`;
@@ -386,6 +426,7 @@ function syncDealSummary() {
         client_po: clientPo,
         work_desc: workDesc,
         transport: transport,
+        round_off: roundOffVal,
         terms: dealTermsState.map(t => (t || '').trim()).filter(Boolean),
         vendor_name: uniqueVendors.length === 1 ? uniqueVendors[0] : (uniqueVendors.length > 1 ? 'Multiple Vendors' : 'N/A'),
         buy_gst_mode: buyMode,
