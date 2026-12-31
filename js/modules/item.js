@@ -1,52 +1,65 @@
 // =========================================================================
-// MODULE: ITEM01 - ITEMS SUMMARY WITH HSN DROPDOWN (SUPABASE)
+// MODULE: ITEM01 - ITEMS SUMMARY (6-DIGIT HSN + UNIT DROPDOWN + AUTO LAST SELL)
 // =========================================================================
 let cachedItems = [];
 
-// Engineering & Industrial Common HSN/SAC Master List
+// Engineering & Industrial Common 6-Digit HSN/SAC Master List
 const HSN_MASTER = [
     // Wires & Cables
-    { code: '8544', desc: 'Insulated Wire, Cable & Electrical Conductors', gst: 18, tags: 'wire cable electrical copper pvc armored' },
-    { code: '7408', desc: 'Copper Wire (Bare)', gst: 18, tags: 'copper wire bare winding' },
-    { code: '7605', desc: 'Aluminium Wire', gst: 18, tags: 'aluminium aluminum wire' },
-    { code: '7217', desc: 'Iron or Non-Alloy Steel Wire', gst: 18, tags: 'steel iron gi binding wire' },
-    { code: '7312', desc: 'Stranded Wire, Ropes & Cables (Steel)', gst: 18, tags: 'wire rope steel sling cable' },
-    { code: '8311', desc: 'Welding Electrodes, Rods & Flux Wire', gst: 18, tags: 'welding rod electrode wire mig tig' },
-    { code: '854449', desc: 'Other Electric Conductors (Control/Power Cable)', gst: 18, tags: 'wire cable control power flexible' },
+    { code: '854449', desc: 'Insulated Electric Wire, Power & Control Cable', gst: 18, tags: 'wire cable electrical copper pvc armored flexible' },
+    { code: '854411', desc: 'Winding Wire of Copper', gst: 18, tags: 'copper wire winding enamel' },
+    { code: '854419', desc: 'Other Winding Wire (Aluminium etc.)', gst: 18, tags: 'aluminium wire winding' },
+    { code: '740811', desc: 'Refined Copper Wire (Bare)', gst: 18, tags: 'copper wire bare' },
+    { code: '760511', desc: 'Aluminium Wire (Non-alloyed)', gst: 18, tags: 'aluminium aluminum wire' },
+    { code: '721710', desc: 'Iron or Non-Alloy Steel Wire (GI / Binding)', gst: 18, tags: 'steel iron gi binding wire' },
+    { code: '731210', desc: 'Stranded Wire, Ropes & Cables (Steel)', gst: 18, tags: 'wire rope steel sling cable' },
+    { code: '831110', desc: 'Coated Welding Electrodes & Rods', gst: 18, tags: 'welding rod electrode' },
+    { code: '831120', desc: 'Cored Welding Wire (MIG / Flux)', gst: 18, tags: 'welding wire mig tig flux' },
     // Pipes & Fittings
-    { code: '7304', desc: 'Seamless Steel Pipes & Tubes', gst: 18, tags: 'pipe tube seamless ms cs steel' },
-    { code: '7306', desc: 'Welded Iron/Steel Pipes & Tubes', gst: 18, tags: 'pipe tube ms gi welded' },
-    { code: '7307', desc: 'Tube or Pipe Fittings (Flanges, Elbows, Tees)', gst: 18, tags: 'fitting flange elbow tee coupling reducer' },
-    { code: '3917', desc: 'Plastic / PVC / HDPE Pipes & Hoses', gst: 18, tags: 'pvc hdpe plastic pipe hose' },
-    { code: '4009', desc: 'Rubber Hydraulic Hoses & Tubes', gst: 18, tags: 'rubber hydraulic hose pipe' },
+    { code: '730419', desc: 'Seamless Steel Pipes & Tubes', gst: 18, tags: 'pipe tube seamless ms cs steel' },
+    { code: '730630', desc: 'Welded Iron/Steel Pipes & Tubes (MS/GI)', gst: 18, tags: 'pipe tube ms gi welded' },
+    { code: '730791', desc: 'Steel Pipe Flanges', gst: 18, tags: 'flange pipe fitting' },
+    { code: '730792', desc: 'Threaded Elbows, Bends & Sleeves', gst: 18, tags: 'elbow bend sleeve coupling fitting' },
+    { code: '730799', desc: 'Other Tube/Pipe Fittings (Tee, Reducer)', gst: 18, tags: 'tee reducer union fitting' },
+    { code: '391723', desc: 'PVC Pipes & Rigid Tubes', gst: 18, tags: 'pvc pipe plastic' },
+    { code: '391721', desc: 'HDPE Pipes & Tubes', gst: 18, tags: 'hdpe pipe polythene' },
+    { code: '400921', desc: 'Rubber Hydraulic Hoses (Metal Reinforced)', gst: 18, tags: 'rubber hydraulic hose pipe' },
     // Fasteners & Hardware
-    { code: '7318', desc: 'Screws, Bolts, Nuts, Washers & Rivets', gst: 18, tags: 'bolt nut screw washer fastener stud' },
-    { code: '7315', desc: 'Chain & Parts of Iron/Steel', gst: 18, tags: 'chain roller industrial' },
-    { code: '7320', desc: 'Springs & Leaves for Springs', gst: 18, tags: 'spring coil' },
+    { code: '731815', desc: 'Screws, Bolts & Studs (Iron/Steel)', gst: 18, tags: 'bolt screw stud fastener' },
+    { code: '731816', desc: 'Nuts (Iron/Steel)', gst: 18, tags: 'nut fastener' },
+    { code: '731822', desc: 'Washers (Plain/Spring)', gst: 18, tags: 'washer fastener' },
+    { code: '731512', desc: 'Industrial Roller / Transmission Chain', gst: 18, tags: 'chain roller industrial' },
+    { code: '732020', desc: 'Helical Coil Springs', gst: 18, tags: 'spring coil' },
     // Electrical & Switchgear
-    { code: '8501', desc: 'Electric Motors & Generators', gst: 18, tags: 'motor electric induction generator' },
-    { code: '8504', desc: 'Transformers, Inverters & Power Supplies', gst: 18, tags: 'transformer inverter smps choke' },
-    { code: '8536', desc: 'Switches, Relays, MCB, Fuse & Connectors', gst: 18, tags: 'switch mcb relay fuse plug socket connector contactor' },
-    { code: '8537', desc: 'Control Panels, Distribution Boards & Consoles', gst: 18, tags: 'panel control board plc starter' },
-    { code: '9032', desc: 'Automatic Regulating / Control Instruments', gst: 18, tags: 'controller sensor thermostat regulator' },
+    { code: '850152', desc: 'AC Multi-Phase Electric Motors', gst: 18, tags: 'motor electric induction ac' },
+    { code: '850440', desc: 'Inverters, SMPS, VFD & Power Supplies', gst: 18, tags: 'inverter vfd smps power supply' },
+    { code: '853620', desc: 'Automatic Circuit Breakers (MCB/MCCB)', gst: 18, tags: 'mcb mccb breaker switch' },
+    { code: '853649', desc: 'Relays & Contactors', gst: 18, tags: 'relay contactor switchgear' },
+    { code: '853669', desc: 'Plugs, Sockets & Terminal Connectors', gst: 18, tags: 'plug socket connector terminal' },
+    { code: '853710', desc: 'Control Panels & Distribution Boards (<=1000V)', gst: 18, tags: 'panel control board plc starter' },
+    { code: '903289', desc: 'Automatic Control & Measuring Instruments', gst: 18, tags: 'controller sensor regulator instrument' },
     // Mechanical & Machines
-    { code: '8413', desc: 'Pumps for Liquids (Centrifugal, Hydraulic, Submersible)', gst: 18, tags: 'pump hydraulic water submersible gear' },
-    { code: '8414', desc: 'Air/Vacuum Pumps, Compressors & Fans', gst: 18, tags: 'compressor blower fan air pump' },
-    { code: '8481', desc: 'Valves, Taps, Cocks & Pressure Reducers', gst: 18, tags: 'valve gate ball check butterfly hydraulic' },
-    { code: '8482', desc: 'Ball or Roller Bearings', gst: 18, tags: 'bearing ball roller thrust pillow block' },
-    { code: '8483', desc: 'Transmission Shafts, Gears, Pulleys & Couplings', gst: 18, tags: 'gear shaft pulley coupling gearbox' },
-    { code: '8484', desc: 'Gaskets & Mechanical Seals', gst: 18, tags: 'gasket seal o-ring packing' },
-    { code: '4010', desc: 'Conveyor & Transmission Belts (V-Belt)', gst: 18, tags: 'belt v-belt conveyor timing' },
+    { code: '841360', desc: 'Hydraulic / Gear / Rotary Pumps', gst: 18, tags: 'pump hydraulic gear rotary' },
+    { code: '841370', desc: 'Centrifugal & Submersible Water Pumps', gst: 18, tags: 'pump water centrifugal submersible' },
+    { code: '841480', desc: 'Air Compressors, Blowers & Industrial Fans', gst: 18, tags: 'compressor blower fan air pump' },
+    { code: '848180', desc: 'Valves, Gate/Ball/Butterfly & Taps', gst: 18, tags: 'valve gate ball check butterfly' },
+    { code: '848120', desc: 'Hydraulic / Pneumatic Control Valves', gst: 18, tags: 'valve hydraulic pneumatic control' },
+    { code: '848210', desc: 'Ball Bearings', gst: 18, tags: 'bearing ball' },
+    { code: '848220', desc: 'Tapered Roller Bearings', gst: 18, tags: 'bearing roller taper' },
+    { code: '848340', desc: 'Gears, Gearing & Gearboxes', gst: 18, tags: 'gear gearbox transmission' },
+    { code: '848360', desc: 'Clutches, Shaft Couplings & Pulleys', gst: 18, tags: 'coupling pulley clutch shaft' },
+    { code: '848410', desc: 'Gaskets & Mechanical Seals', gst: 18, tags: 'gasket seal o-ring packing' },
+    { code: '401031', desc: 'Endless V-Belts & Transmission Belts', gst: 18, tags: 'belt v-belt conveyor timing' },
     // Tools & Consumables
-    { code: '8207', desc: 'Interchangeable Tools (Drills, Taps, Dies)', gst: 18, tags: 'drill bit tap die cutter tool' },
-    { code: '8202', desc: 'Hand Saws & Blades', gst: 18, tags: 'blade saw hacksaw cutting' },
-    { code: '6804', desc: 'Grinding Wheels, Cutting Discs & Abrasives', gst: 18, tags: 'grinding wheel cutting disc abrasive' },
-    { code: '2710', desc: 'Lubricating Oils, Hydraulic Oil & Grease', gst: 18, tags: 'oil grease hydraulic lubricant coolant' },
-    { code: '3208', desc: 'Industrial Paints & Primers', gst: 18, tags: 'paint primer enamel coating' },
-    // Services (SAC)
+    { code: '820750', desc: 'Drill Bits & Boring Tools', gst: 18, tags: 'drill bit tool' },
+    { code: '820299', desc: 'Hacksaw & Cutting Blades', gst: 18, tags: 'blade saw hacksaw cutting' },
+    { code: '680422', desc: 'Grinding Wheels & Cutting Discs', gst: 18, tags: 'grinding wheel cutting disc abrasive' },
+    { code: '271019', desc: 'Lubricating Oils, Hydraulic Oil & Grease', gst: 18, tags: 'oil grease hydraulic lubricant coolant' },
+    { code: '320890', desc: 'Industrial Paints & Primers', gst: 18, tags: 'paint primer enamel coating' },
+    // Services (6-Digit SAC)
     { code: '998719', desc: 'Repair & Maintenance of Industrial Machinery (SAC)', gst: 18, tags: 'repair maintenance service labour jobwork' },
-    { code: '9988', desc: 'Fabrication / Manufacturing Job Work Services (SAC)', gst: 18, tags: 'fabrication machining welding jobwork service' },
-    { code: '9954', desc: 'Erection, Commissioning & Installation Service (SAC)', gst: 18, tags: 'installation erection commissioning service' }
+    { code: '998898', desc: 'Fabrication / Machining Job Work Services (SAC)', gst: 18, tags: 'fabrication machining welding jobwork service' },
+    { code: '995461', desc: 'Electrical Installation & Erection Service (SAC)', gst: 18, tags: 'installation erection commissioning electrical service' }
 ];
 
 function filterHsnDropdown(query) {
@@ -105,7 +118,7 @@ function syncHsnSearchHint(itemName) {
 function searchHsnOnGoogle() {
     const hsnVal = (document.getElementById('item-hsn')?.value || '').trim();
     const nameVal = (document.getElementById('item-name')?.value || '').trim();
-    const query = encodeURIComponent(`${hsnVal || nameVal} HSN code GST rate India`);
+    const query = encodeURIComponent(`${hsnVal || nameVal} 6 digit HSN code GST rate India`);
     window.open(`https://www.google.com/search?q=${query}`, '_blank');
 }
 
@@ -140,11 +153,13 @@ function displayItemsTable(items) {
     const listEl = document.getElementById('item-list');
     if (!listEl) return;
 
-    listEl.innerHTML = items.map(item => `
+    listEl.innerHTML = items.map(item => {
+        const lastSell = Number(item.last_selling_price || 0);
+        return `
         <tr class="hover:bg-slate-50">
             <td class="p-3 font-bold text-slate-800">
                 ${item.name}
-                <span class="block text-[11px] font-normal text-slate-400">Unit: ${item.unit || 'PCS'}</span>
+                <span class="block text-[11px] font-normal text-slate-400">Unit: ${item.unit || "No's"}</span>
             </td>
             <td class="p-3">
                 <span class="font-mono text-xs font-bold text-blue-700">${item.hsn_code || '-'}</span>
@@ -152,7 +167,9 @@ function displayItemsTable(items) {
             </td>
             <td class="p-3 text-right font-mono text-slate-700">₹${Number(item.cost_price || 0).toFixed(2)}</td>
             <td class="p-3 text-right font-mono font-bold text-emerald-700">₹${Number(item.selling_price || 0).toFixed(2)}</td>
-            <td class="p-3 text-right font-mono text-blue-700">₹${Number(item.last_selling_price || 0).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono ${lastSell > 0 ? 'font-bold text-blue-700' : 'text-slate-400 text-xs'}">
+                ${lastSell > 0 ? '₹' + lastSell.toFixed(2) : 'No Invoice'}
+            </td>
             <td class="p-3 text-center whitespace-nowrap">
                 <button onclick="editItem('${item.id}')" class="text-blue-600 hover:text-blue-800 mr-3" title="Edit">
                     <i class="fas fa-edit"></i>
@@ -162,7 +179,7 @@ function displayItemsTable(items) {
                 </button>
             </td>
         </tr>
-    `).join('') || `<tr><td colspan="6" class="p-6 text-center text-slate-400">No items added yet.</td></tr>`;
+    `}).join('') || `<tr><td colspan="6" class="p-6 text-center text-slate-400">No items added yet.</td></tr>`;
 }
 
 function filterItems() {
@@ -177,18 +194,27 @@ function filterItems() {
 async function saveItem(e) {
     e.preventDefault();
     const id = document.getElementById('item-id').value;
+    const hsn = document.getElementById('item-hsn').value.trim();
+
+    // Enforce minimum 6-digit numeric HSN/SAC code
+    if (!/^\d{6,8}$/.test(hsn)) {
+        alert('Kripya minimum 6 digit (6 ya 8 digits) ka valid HSN/SAC code dalein.');
+        document.getElementById('item-hsn').focus();
+        return;
+    }
+
     const btn = document.getElementById('btn-save-item');
     btn.innerText = 'Saving...';
     btn.disabled = true;
 
     const payload = {
         name: document.getElementById('item-name').value.trim(),
-        hsn_code: document.getElementById('item-hsn').value.trim().toUpperCase(),
-        unit: document.getElementById('item-unit').value.trim().toUpperCase() || 'PCS',
+        hsn_code: hsn,
+        unit: document.getElementById('item-unit').value || "No's",
         gst_rate: parseFloat(document.getElementById('item-gst').value) || 0,
         cost_price: parseFloat(document.getElementById('item-cost').value) || 0,
-        selling_price: parseFloat(document.getElementById('item-sell').value) || 0,
-        last_selling_price: parseFloat(document.getElementById('item-last-sell').value) || 0
+        selling_price: parseFloat(document.getElementById('item-sell').value) || 0
+        // Note: last_selling_price intentionally NOT touched here; it auto-updates on invoice generation
     };
 
     let error;
@@ -196,6 +222,7 @@ async function saveItem(e) {
         const res = await sb.from('items_summary').update(payload).eq('id', id);
         error = res.error;
     } else {
+        payload.last_selling_price = 0; // Default 0 until first invoice is generated
         const res = await sb.from('items_summary').insert([payload]);
         error = res.error;
     }
@@ -218,11 +245,10 @@ function editItem(id) {
     document.getElementById('item-id').value = item.id;
     document.getElementById('item-name').value = item.name || '';
     document.getElementById('item-hsn').value = item.hsn_code || '';
-    document.getElementById('item-unit').value = item.unit || 'PCS';
+    document.getElementById('item-unit').value = item.unit || "No's";
     document.getElementById('item-gst').value = String(item.gst_rate ?? 18);
     document.getElementById('item-cost').value = item.cost_price || 0;
     document.getElementById('item-sell').value = item.selling_price || 0;
-    document.getElementById('item-last-sell').value = item.last_selling_price || 0;
 
     document.getElementById('item-form-title').innerHTML = `<i class="fas fa-edit text-amber-600 mr-2"></i>Edit Item`;
     document.getElementById('btn-save-item').innerText = 'Update Item';
@@ -235,11 +261,10 @@ function resetItemForm() {
     document.getElementById('item-id').value = '';
     document.getElementById('item-name').value = '';
     document.getElementById('item-hsn').value = '';
-    document.getElementById('item-unit').value = 'PCS';
+    document.getElementById('item-unit').value = "No's";
     document.getElementById('item-gst').value = '18';
     document.getElementById('item-cost').value = '';
     document.getElementById('item-sell').value = '';
-    document.getElementById('item-last-sell').value = '';
     document.getElementById('hsn-dropdown')?.classList.add('hidden');
 
     document.getElementById('item-form-title').innerHTML = `<i class="fas fa-box text-blue-600 mr-2"></i>Add New Item`;
