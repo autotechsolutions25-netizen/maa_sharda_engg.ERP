@@ -229,7 +229,7 @@ const roundOffVal = Number(deal.round_off || 0);
             '{{TAX_BREAKUP_ROWS}}': taxBreakupRows,
             '{{TERMS_LIST}}': termsHtml,
             '{{NET_TOTAL}}': grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
-            '{{RECEIVED_AMOUNT}}': '0',
+            '{{RECEIVED_AMOUNT}}': Number(deal.received_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
             '{{AMOUNT_WORDS}}': numberToWords(grandTotal) + ' Rupees'
         };
 
