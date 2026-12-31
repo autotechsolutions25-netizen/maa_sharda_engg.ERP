@@ -1,5 +1,5 @@
 // =========================================================================
-// MODULE 3: DEAL01 (AUTO INVOICE NO. + 3-TAB ENGINE + HSN AUTO-FILL)
+// MODULE 3: DEAL01 (CLEAN DEFAULTS + UNIT IN DEAL TAB + LIVE INVOICE TOTAL)
 // =========================================================================
 let activeDealCode = '';
 let editingDealDbId = null;
@@ -7,7 +7,7 @@ let dealItemsState = [];
 let dealVendorsList = [];
 let dealItemsMaster = []; // items_summary cache
 
-const UNIT_OPTIONS = ["No's", "Mtr", "Ltr", "Set", "Lum", "Pcs", "Kg", "Box", "Job", "Pair"];
+const UNIT_OPTIONS = ["No's", "Mtr", "Ltr", "Lumsum", "Job", "Kg", "Set", "Pcs", "Box", "Pair", "Sq.Mtr", "Sq.Ft", "Ton", "Bag", "Roll"];
 
 async function getNextInvoiceNo() {
     const { data } = await sb.from('deals').select('deal_code');
@@ -55,9 +55,10 @@ async function initDEAL01() {
 
     const clientSel = document.getElementById('d-client');
     if (clientSel) {
+        // Default blank option — 'IOCL (Add in CLI01)' hata diya gaya hai
         clientSel.innerHTML =
-            clients.map(c => `<option value="${c.name}">${c.name}</option>`).join('') ||
-            `<option value="IOCL">IOCL (Add in CLI01)</option>`;
+            `<option value="">-- Select Client --</option>` +
+            clients.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
     }
 
     const editId = localStorage.getItem('edit_deal_id');
@@ -68,7 +69,7 @@ async function initDEAL01() {
             editingDealDbId = existing.id;
             activeDealCode = existing.deal_code;
             badge.innerText = activeDealCode + ' (Editing)';
-            if (clientSel) clientSel.value = existing.client_name;
+            if (clientSel) clientSel.value = existing.client_name || '';
             document.getElementById('d-po').value = existing.client_po || '';
             const wdEl = document.getElementById('d-work-desc');
             if (wdEl) wdEl.value = existing.work_desc || '';
@@ -78,12 +79,12 @@ async function initDEAL01() {
                 desc: it.desc || '',
                 hsn: it.hsn || '',
                 unit: it.unit || "No's",
-                buyRate: Number(it.buyRate || 0),
-                gstPct: Number(it.gstPct || 18),
-                vendorName: it.vendorName || (dealVendorsList[0] ? dealVendorsList[0].name : 'Local Vendor'),
-                qty: Number(it.qty || 1),
-                marginPct: it.buyRate > 0 ? Number((((it.sellRate - it.buyRate) / it.buyRate) * 100).toFixed(2)) : 0,
-                sellRate: Number(it.sellRate || 0)
+                buyRate: it.buyRate !== undefined && it.buyRate !== '' ? Number(it.buyRate) : '',
+                gstPct: it.gstPct !== undefined && it.gstPct !== '' ? Number(it.gstPct) : '',
+                vendorName: it.vendorName || '',
+                qty: it.qty !== undefined && it.qty !== '' ? Number(it.qty) : 1,
+                marginPct: Number(it.buyRate || 0) > 0 ? Number((((Number(it.sellRate || 0) - Number(it.buyRate || 0)) / Number(it.buyRate || 0)) * 100).toFixed(2)) : '',
+                sellRate: it.sellRate !== undefined && it.sellRate !== '' ? Number(it.sellRate) : ''
             }));
             renderInvestTab();
             renderDealTab();
@@ -99,16 +100,17 @@ async function initDEAL01() {
     const wdEl = document.getElementById('d-work-desc');
     if (wdEl) wdEl.value = '';
 
+    // Completely blank defaults for fresh invoice
     dealItemsState = [{
         desc: '',
         hsn: '',
-        unit: "No's",
-        buyRate: 1000,
-        gstPct: 18,
-        vendorName: dealVendorsList[0] ? dealVendorsList[0].name : 'Local Vendor',
-        qty: 1,
-        marginPct: 20,
-        sellRate: 1200
+        unit: '',
+        buyRate: '',
+        gstPct: '',
+        vendorName: '',
+        qty: '',
+        marginPct: '',
+        sellRate: ''
     }];
 
     renderInvestTab();
@@ -138,13 +140,13 @@ function addDealItem() {
     dealItemsState.push({
         desc: '',
         hsn: '',
-        unit: "No's",
-        buyRate: 0,
-        gstPct: 18,
-        vendorName: dealVendorsList[0] ? dealVendorsList[0].name : 'Local Vendor',
-        qty: 1,
-        marginPct: 15,
-        sellRate: 0
+        unit: '',
+        buyRate: '',
+        gstPct: '',
+        vendorName: '',
+        qty: '',
+        marginPct: '',
+        sellRate: ''
     });
     renderInvestTab();
     renderDealTab();
@@ -165,31 +167,35 @@ function updateInvestItem(idx, field, val) {
 
     if (field === 'desc') {
         it.desc = val;
-        // Auto-fill from items_summary if exact name matches
+        // Auto-fill from items_summary if exact item name matches
         const matched = dealItemsMaster.find(m =>
             (m.name || '').trim().toLowerCase() === val.trim().toLowerCase()
         );
         if (matched) {
-            it.hsn = matched.hsn_code || it.hsn;
-            it.unit = UNIT_OPTIONS.find(u => u.toLowerCase() === (matched.unit || '').toLowerCase()) || matched.unit || it.unit;
-            it.buyRate = Number(matched.cost_price || it.buyRate || 0);
-            it.gstPct = Number(matched.gst_rate ?? it.gstPct ?? 18);
+            it.hsn = matched.hsn_code || '';
+            it.unit = UNIT_OPTIONS.find(u => u.toLowerCase() === (matched.unit || '').toLowerCase()) || matched.unit || '';
+            it.buyRate = matched.cost_price !== undefined && matched.cost_price !== null ? Number(matched.cost_price) : '';
+            it.gstPct = matched.gst_rate !== undefined && matched.gst_rate !== null ? Number(matched.gst_rate) : '';
             const sellPrice = Number(matched.selling_price || 0);
             if (sellPrice > 0) {
                 it.sellRate = sellPrice;
-                it.marginPct = it.buyRate > 0 ? Number((((it.sellRate - it.buyRate) / it.buyRate) * 100).toFixed(2)) : 0;
+                const b = Number(it.buyRate || 0);
+                it.marginPct = b > 0 ? Number((((sellPrice - b) / b) * 100).toFixed(2)) : '';
             }
             renderInvestTab();
             renderDealTab();
         }
     }
     if (field === 'hsn') it.hsn = val;
-    if (field === 'unit') it.unit = val;
     if (field === 'buyRate') {
-        it.buyRate = Number(val || 0);
-        it.sellRate = Number((it.buyRate * (1 + it.marginPct / 100)).toFixed(2));
+        it.buyRate = val === '' ? '' : Number(val);
+        const b = Number(it.buyRate || 0);
+        const m = Number(it.marginPct || 0);
+        if (b > 0 && it.marginPct !== '') {
+            it.sellRate = Number((b * (1 + m / 100)).toFixed(2));
+        }
     }
-    if (field === 'gstPct') it.gstPct = Number(val || 0);
+    if (field === 'gstPct') it.gstPct = val === '' ? '' : Number(val);
     syncDealSummary();
 }
 
@@ -197,22 +203,32 @@ function updateDealItem(idx, field, val) {
     const it = dealItemsState[idx];
     if (!it) return;
     if (field === 'vendorName') it.vendorName = val;
-    if (field === 'qty') it.qty = Number(val || 0);
+    if (field === 'unit') it.unit = val;
+    if (field === 'qty') it.qty = val === '' ? '' : Number(val);
     if (field === 'marginPct') {
-        it.marginPct = Number(val || 0);
-        it.sellRate = Number((it.buyRate * (1 + it.marginPct / 100)).toFixed(2));
-        const sellEl = document.getElementById(`deal-sell-${idx}`);
-        if (sellEl) sellEl.value = it.sellRate;
+        it.marginPct = val === '' ? '' : Number(val);
+        const b = Number(it.buyRate || 0);
+        const m = Number(it.marginPct || 0);
+        if (b > 0 && val !== '') {
+            it.sellRate = Number((b * (1 + m / 100)).toFixed(2));
+            const sellEl = document.getElementById(`deal-sell-${idx}`);
+            if (sellEl) sellEl.value = it.sellRate;
+        }
     }
     if (field === 'sellRate') {
-        it.sellRate = Number(val || 0);
-        it.marginPct = it.buyRate > 0 ? Number((((it.sellRate - it.buyRate) / it.buyRate) * 100).toFixed(2)) : 0;
+        it.sellRate = val === '' ? '' : Number(val);
+        const b = Number(it.buyRate || 0);
+        const s = Number(it.sellRate || 0);
+        it.marginPct = (b > 0 && val !== '') ? Number((((s - b) / b) * 100).toFixed(2)) : '';
         const marginEl = document.getElementById(`deal-margin-${idx}`);
         if (marginEl) marginEl.value = it.marginPct;
     }
 
-    const unitProfit = it.sellRate - it.buyRate;
-    const totalProfit = unitProfit * it.qty;
+    const b = Number(it.buyRate || 0);
+    const s = Number(it.sellRate || 0);
+    const q = Number(it.qty || 0);
+    const unitProfit = s - b;
+    const totalProfit = unitProfit * q;
     const uEl = document.getElementById(`deal-up-${idx}`);
     const tEl = document.getElementById(`deal-tp-${idx}`);
     if (uEl) {
@@ -226,6 +242,7 @@ function updateDealItem(idx, field, val) {
     syncDealSummary();
 }
 
+// 1. INVESTMENT TAB (Unit column yahan se hata diya gaya hai)
 function renderInvestTab() {
     const tbody = document.getElementById('invest-items-body');
     if (!tbody) return;
@@ -236,19 +253,15 @@ function renderInvestTab() {
                 <input type="text" list="deal-items-datalist" value="${(it.desc || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'desc', this.value)" placeholder="Select or type item name..." class="w-full p-2 border rounded-lg">
             </td>
             <td class="p-2">
-                <input type="text" value="${(it.hsn || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'hsn', this.value)" placeholder="e.g. 8481" class="w-full p-2 border rounded-lg text-center font-mono">
+                <input type="text" value="${(it.hsn || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'hsn', this.value)" placeholder="HSN Code" class="w-full p-2 border rounded-lg text-center font-mono">
             </td>
             <td class="p-2">
-                <select onchange="updateInvestItem(${idx}, 'unit', this.value)" class="w-full p-2 border rounded-lg bg-white text-center font-semibold">
-                    ${UNIT_OPTIONS.map(u => `<option value="${u}" ${(it.unit || "No's") === u ? 'selected' : ''}>${u}</option>`).join('')}
-                </select>
-            </td>
-            <td class="p-2">
-                <input type="number" step="0.01" value="${it.buyRate}" oninput="updateInvestItem(${idx}, 'buyRate', this.value)" class="w-full p-2 border rounded-lg text-right font-mono font-bold">
+                <input type="number" step="0.01" value="${it.buyRate === '' ? '' : it.buyRate}" oninput="updateInvestItem(${idx}, 'buyRate', this.value)" placeholder="0.00" class="w-full p-2 border rounded-lg text-right font-mono font-bold">
             </td>
             <td class="p-2">
                 <select onchange="updateInvestItem(${idx}, 'gstPct', this.value)" class="w-full p-2 border rounded-lg bg-white">
-                    ${[0, 5, 12, 18, 28].map(g => `<option value="${g}" ${Number(it.gstPct) === g ? 'selected' : ''}>${g}%</option>`).join('')}
+                    <option value="" ${it.gstPct === '' ? 'selected' : ''}>GST %</option>
+                    ${[0, 5, 12, 18, 28].map(g => `<option value="${g}" ${it.gstPct !== '' && Number(it.gstPct) === g ? 'selected' : ''}>${g}%</option>`).join('')}
                 </select>
             </td>
             <td class="p-2 text-center">
@@ -258,39 +271,47 @@ function renderInvestTab() {
     `).join('');
 }
 
+// 2. DEAL TAB (Unit dropdown yahan shift kar diya gaya hai)
 function renderDealTab() {
     const tbody = document.getElementById('deal-selling-body');
     if (!tbody) return;
 
     const vendorOptions = (selected) => {
-        if (dealVendorsList.length === 0) {
-            return `<option value="Local Vendor">No Vendor in CLI01</option>`;
-        }
-        return dealVendorsList.map(v =>
-            `<option value="${v.name}" ${v.name === selected ? 'selected' : ''}>${v.name}</option>`
-        ).join('');
+        return `<option value="">-- Select Vendor --</option>` +
+            dealVendorsList.map(v =>
+                `<option value="${v.name}" ${v.name === selected ? 'selected' : ''}>${v.name}</option>`
+            ).join('');
     };
 
     tbody.innerHTML = dealItemsState.map((it, idx) => {
-        const unitProfit = it.sellRate - it.buyRate;
-        const totalProfit = unitProfit * it.qty;
+        const b = Number(it.buyRate || 0);
+        const s = Number(it.sellRate || 0);
+        const q = Number(it.qty || 0);
+        const unitProfit = s - b;
+        const totalProfit = unitProfit * q;
         return `
             <tr class="hover:bg-emerald-50/40">
                 <td class="p-2.5 font-semibold text-slate-800">${it.desc || `<span class="text-slate-400 italic">Item ${idx + 1} (Add name in Investment)</span>`}</td>
-                <td class="p-2.5 text-right font-mono text-slate-600">${formatINR(it.buyRate)}</td>
+                <td class="p-2.5 text-right font-mono text-slate-600">${formatINR(b)}</td>
                 <td class="p-2">
                     <select onchange="updateDealItem(${idx}, 'vendorName', this.value)" class="w-full p-1.5 border rounded-lg bg-white text-xs font-medium">
                         ${vendorOptions(it.vendorName)}
                     </select>
                 </td>
                 <td class="p-2">
-                    <input type="number" min="1" value="${it.qty}" oninput="updateDealItem(${idx}, 'qty', this.value)" class="w-full p-1.5 border rounded-lg text-right font-mono">
+                    <select onchange="updateDealItem(${idx}, 'unit', this.value)" class="w-full p-1.5 border rounded-lg bg-white text-center text-xs font-semibold">
+                        <option value="" ${!it.unit ? 'selected' : ''}>Unit</option>
+                        ${UNIT_OPTIONS.map(u => `<option value="${u}" ${it.unit === u ? 'selected' : ''}>${u}</option>`).join('')}
+                    </select>
                 </td>
                 <td class="p-2">
-                    <input type="number" step="0.01" id="deal-margin-${idx}" value="${it.marginPct}" oninput="updateDealItem(${idx}, 'marginPct', this.value)" class="w-full p-1.5 border border-emerald-300 rounded-lg text-right font-bold bg-emerald-50">
+                    <input type="number" min="0" step="0.01" value="${it.qty === '' ? '' : it.qty}" oninput="updateDealItem(${idx}, 'qty', this.value)" placeholder="Qty" class="w-full p-1.5 border rounded-lg text-right font-mono">
                 </td>
                 <td class="p-2">
-                    <input type="number" step="0.01" id="deal-sell-${idx}" value="${it.sellRate}" oninput="updateDealItem(${idx}, 'sellRate', this.value)" class="w-full p-1.5 border border-emerald-300 rounded-lg text-right font-bold bg-emerald-50">
+                    <input type="number" step="0.01" id="deal-margin-${idx}" value="${it.marginPct === '' ? '' : it.marginPct}" oninput="updateDealItem(${idx}, 'marginPct', this.value)" placeholder="%" class="w-full p-1.5 border border-emerald-300 rounded-lg text-right font-bold bg-emerald-50">
+                </td>
+                <td class="p-2">
+                    <input type="number" step="0.01" id="deal-sell-${idx}" value="${it.sellRate === '' ? '' : it.sellRate}" oninput="updateDealItem(${idx}, 'sellRate', this.value)" placeholder="0.00" class="w-full p-1.5 border border-emerald-300 rounded-lg text-right font-bold bg-emerald-50">
                 </td>
                 <td id="deal-up-${idx}" class="p-2.5 text-right font-mono font-bold ${unitProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatINR(unitProfit)}</td>
                 <td id="deal-tp-${idx}" class="p-2.5 text-right font-mono font-bold ${totalProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatINR(totalProfit)}</td>
@@ -305,7 +326,7 @@ function syncDealSummary() {
 
     const buyMode = buyModeEl.value;
     const extraCost = Number(document.getElementById('d-extra-cost').value || 0);
-    const clientName = document.getElementById('d-client').value || 'Client';
+    const clientName = document.getElementById('d-client').value || '';
     const clientPo = document.getElementById('d-po').value || '';
     const workDesc = (document.getElementById('d-work-desc')?.value || '').trim();
 
@@ -313,12 +334,17 @@ function syncDealSummary() {
     const uniqueVendors = [...new Set(dealItemsState.map(i => i.vendorName).filter(Boolean))];
 
     const sumRows = dealItemsState.map((it, idx) => {
-        const rowBuyBase = it.qty * it.buyRate;
-        const rowBuyGst = buyMode === 'WITH_GST' ? (rowBuyBase * it.gstPct / 100) : 0;
-        const rowSellBase = it.qty * it.sellRate;
-        const rowSellGst = rowSellBase * it.gstPct / 100;
-        const unitProfit = it.sellRate - it.buyRate;
-        const rowProfit = unitProfit * it.qty;
+        const qty = Number(it.qty || 0);
+        const buyRate = Number(it.buyRate || 0);
+        const sellRate = Number(it.sellRate || 0);
+        const gstPct = Number(it.gstPct || 0);
+
+        const rowBuyBase = qty * buyRate;
+        const rowBuyGst = buyMode === 'WITH_GST' ? (rowBuyBase * gstPct / 100) : 0;
+        const rowSellBase = qty * sellRate;
+        const rowSellGst = rowSellBase * gstPct / 100;
+        const unitProfit = sellRate - buyRate;
+        const rowProfit = unitProfit * qty;
 
         totalVendorCash += (rowBuyBase + rowBuyGst);
         totalItc += rowBuyGst;
@@ -331,12 +357,12 @@ function syncDealSummary() {
                 <td class="p-3 font-bold text-slate-400">${idx + 1}</td>
                 <td class="p-3 font-semibold text-slate-800">${it.desc || 'Material Item'}</td>
                 <td class="p-3"><span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">${it.vendorName || '-'}</span></td>
-                <td class="p-3 text-center font-mono font-bold">${it.qty} ${it.unit || "No's"}</td>
-                <td class="p-3 text-right font-mono">${formatINR(it.buyRate)}</td>
-                <td class="p-3 text-right font-mono font-semibold">${formatINR(it.sellRate)}</td>
+                <td class="p-3 text-center font-mono font-bold">${qty} ${it.unit || "No's"}</td>
+                <td class="p-3 text-right font-mono">${formatINR(buyRate)}</td>
+                <td class="p-3 text-right font-mono font-semibold">${formatINR(sellRate)}</td>
                 <td class="p-3 text-right font-mono font-bold ${unitProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${formatINR(unitProfit)}</td>
                 <td class="p-3 text-right font-mono font-bold ${rowProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatINR(rowProfit)}</td>
-                <td class="p-3 text-right font-mono">${it.gstPct}%</td>
+                <td class="p-3 text-right font-mono">${gstPct}%</td>
             </tr>
         `;
     }).join('');
@@ -344,21 +370,28 @@ function syncDealSummary() {
     totalEffectiveBuy += extraCost;
     totalVendorCash += extraCost;
     const netProfit = totalSellBase - totalEffectiveBuy;
+    const invoiceGrandTotal = totalSellBase + totalSellGst;
+
+    // Live Invoice Amount update on Deal tab header line
+    const liveTotalEl = document.getElementById('deal-live-invoice-total');
+    if (liveTotalEl) {
+        liveTotalEl.innerText = formatINR(invoiceGrandTotal);
+    }
 
     document.getElementById('sum-vendor-cash').innerText = formatINR(totalVendorCash);
     document.getElementById('sum-itc-note').innerText = buyMode === 'WITH_GST' ? `Includes ${formatINR(totalItc)} GST ITC` : `No GST Paid (0 ITC)`;
     document.getElementById('sum-effective-cost').innerText = formatINR(totalEffectiveBuy);
     document.getElementById('sum-freight-note').innerText = `Base Cost + ${formatINR(extraCost)} Freight`;
-    document.getElementById('sum-client-gross').innerText = formatINR(totalSellBase + totalSellGst);
+    document.getElementById('sum-client-gross').innerText = formatINR(invoiceGrandTotal);
     document.getElementById('sum-client-base').innerText = `Base: ${formatINR(totalSellBase)} + GST: ${formatINR(totalSellGst)}`;
     document.getElementById('sum-net-profit').innerText = formatINR(netProfit);
     document.getElementById('sum-profit-pct').innerText = `Net Margin: ${totalSellBase > 0 ? ((netProfit / totalSellBase) * 100).toFixed(1) : 0}%`;
-    document.getElementById('sum-header-client').innerText = `${clientName} ${clientPo ? '| PO: ' + clientPo : ''}`;
+    document.getElementById('sum-header-client').innerText = `${clientName || 'No Client'} ${clientPo ? '| PO: ' + clientPo : ''}`;
     document.getElementById('summary-items-body').innerHTML = sumRows;
 
     window.currentDealSnapshot = {
         deal_code: activeDealCode,
-        client_name: clientName,
+        client_name: clientName || 'Unassigned Client',
         client_po: clientPo,
         work_desc: workDesc,
         vendor_name: uniqueVendors.length === 1 ? uniqueVendors[0] : (uniqueVendors.length > 1 ? 'Multiple Vendors' : 'N/A'),
@@ -368,25 +401,36 @@ function syncDealSummary() {
         total_buy_cost: totalEffectiveBuy,
         sell_base_total: totalSellBase,
         sell_gst_total: totalSellGst,
-        sell_gross_total: totalSellBase + totalSellGst,
+        sell_gross_total: invoiceGrandTotal,
         net_profit: netProfit,
-        items: dealItemsState.map(it => ({
-            desc: it.desc || 'Material Item',
-            hsn: (it.hsn || '').trim(),
-            unit: it.unit || "No's",
-            qty: it.qty,
-            buyRate: it.buyRate,
-            gstPct: it.gstPct,
-            sellRate: it.sellRate,
-            vendorName: it.vendorName,
-            unitProfit: Number((it.sellRate - it.buyRate).toFixed(2)),
-            totalProfit: Number(((it.sellRate - it.buyRate) * it.qty).toFixed(2))
-        }))
+        items: dealItemsState.map(it => {
+            const qty = Number(it.qty || 0);
+            const buyRate = Number(it.buyRate || 0);
+            const sellRate = Number(it.sellRate || 0);
+            const gstPct = Number(it.gstPct || 0);
+            return {
+                desc: it.desc || 'Material Item',
+                hsn: (it.hsn || '').trim(),
+                unit: it.unit || "No's",
+                qty,
+                buyRate,
+                gstPct,
+                sellRate,
+                vendorName: it.vendorName || '',
+                unitProfit: Number((sellRate - buyRate).toFixed(2)),
+                totalProfit: Number(((sellRate - buyRate) * qty).toFixed(2))
+            };
+        })
     };
 }
 
 async function saveDeal(mode = 'ONLY') {
     syncDealSummary();
+    if (!document.getElementById('d-client').value) {
+        alert('Kripya Client select karein!');
+        return;
+    }
+
     const btns = ['btn-save-only', 'btn-save-pi', 'btn-save-inv'].map(id => document.getElementById(id)).filter(Boolean);
     btns.forEach(b => b.disabled = true);
 
@@ -399,12 +443,35 @@ async function saveDeal(mode = 'ONLY') {
         err = error;
     }
 
-    btns.forEach(b => b.disabled = false);
-
     if (err) {
+        btns.forEach(b => b.disabled = false);
         alert('Error saving invoice: ' + err.message);
         return;
     }
+
+    // AUTO-UPDATE last_selling_price in items_summary
+    try {
+        const itemsInDeal = window.currentDealSnapshot.items || [];
+        for (const it of itemsInDeal) {
+            const itemName = (it.desc || '').trim();
+            const sellRate = Number(it.sellRate || 0);
+            if (itemName && sellRate > 0) {
+                const matched = dealItemsMaster.find(m =>
+                    (m.name || '').trim().toLowerCase() === itemName.toLowerCase()
+                );
+                if (matched) {
+                    await sb
+                        .from('items_summary')
+                        .update({ last_selling_price: sellRate })
+                        .eq('id', matched.id);
+                }
+            }
+        }
+    } catch (e) {
+        console.warn('Could not update last_selling_price:', e);
+    }
+
+    btns.forEach(b => b.disabled = false);
 
     const savedCode = window.currentDealSnapshot.deal_code;
     localStorage.setItem('selected_deal_code', savedCode);
