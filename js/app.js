@@ -2,6 +2,18 @@
 // 2. CORE APP LOGIC (AUTH, SIDEBAR & DYNAMIC MODULE ROUTER)
 // =========================================================================
 
+// Module Titles Map (Header mein clean naam dikhane ke liye)
+const MODULE_TITLES = {
+    DASH01: 'Executive Dashboard',
+    CLI01:  'Clients & Vendors Master',
+    ITEM01: 'Items Summary & Rates',
+    DEAL01: 'Generate Invoice (GST / Non-GST)',
+    QUO01:  'Quotation / PI / Invoice',
+    PAY01:  'Payments & Advice',
+    LOG01:  'Dates & Docket Log',
+    HIST01: 'Invoice History'
+};
+
 function toggleMobileSidebar() {
     document.getElementById('sidebar').classList.toggle('-translate-x-full');
     document.getElementById('sidebar-overlay').classList.toggle('hidden');
@@ -9,7 +21,7 @@ function toggleMobileSidebar() {
 
 function handleLogin(e) {
     e.preventDefault();
-    const user = document.getElementById('username').value;
+    const user = document.getElementById('username').value.trim();
     const pass = document.getElementById('password').value;
 
     if (user === 'admin' && pass === 'admin123') {
@@ -27,13 +39,19 @@ function logout() {
 }
 
 function executeTCode() {
-    const tcode = document.getElementById('tcode-input').value.trim().toUpperCase();
-    if (tcode) loadModule(tcode);
+    const input = document.getElementById('tcode-input');
+    const tcode = input.value.trim().toUpperCase();
+    if (tcode) {
+        loadModule(tcode);
+        input.value = '';
+    }
 }
 
 // Dynamic HTML Loader (Fetches from /views/{TCODE}.html)
 async function loadModule(tcode, el = null) {
+    tcode = (tcode || 'DASH01').toUpperCase();
     currentTCode = tcode;
+
     const container = document.getElementById('module-container');
     const title = document.getElementById('module-title');
     const sub = document.getElementById('module-sub');
@@ -55,11 +73,11 @@ async function loadModule(tcode, el = null) {
             <p class="mt-2 text-xs text-slate-500">Loading ${tcode} & Syncing Cloud...</p>
         </div>
     `;
-    title.innerText = `Transaction: ${tcode}`;
-    sub.innerText = `Cloud Module: ${tcode}`;
+    title.innerText = MODULE_TITLES[tcode] || `Transaction: ${tcode}`;
+    sub.innerText = `T-Code: ${tcode} • Cloud Module`;
 
     try {
-        const response = await fetch(`views/${tcode}.html`);
+        const response = await fetch(`views/${tcode}.html?v=${Date.now()}`);
         if (!response.ok) {
             container.innerHTML = `
                 <div class="bg-rose-50 border border-rose-200 text-rose-700 p-5 rounded-xl font-bold">
@@ -76,11 +94,12 @@ async function loadModule(tcode, el = null) {
 
         // Run respective module initializer
         if (tcode === 'DASH01' && typeof initDASH01 === 'function') await initDASH01();
-        if (tcode === 'CLI01' && typeof renderParties === 'function') await renderParties();
+        if (tcode === 'CLI01'  && typeof renderParties === 'function') await renderParties();
+        if (tcode === 'ITEM01' && typeof renderItems === 'function') await renderItems();
         if (tcode === 'DEAL01' && typeof initDEAL01 === 'function') await initDEAL01();
-        if (tcode === 'QUO01' && typeof initQUO01 === 'function') await initQUO01();
-        if (tcode === 'PAY01' && typeof initPAY01 === 'function') await initPAY01();
-        if (tcode === 'LOG01' && typeof initLOG01 === 'function') await initLOG01();
+        if (tcode === 'QUO01'  && typeof initQUO01 === 'function') await initQUO01();
+        if (tcode === 'PAY01'  && typeof initPAY01 === 'function') await initPAY01();
+        if (tcode === 'LOG01'  && typeof initLOG01 === 'function') await initLOG01();
         if (tcode === 'HIST01' && typeof initHIST01 === 'function') await initHIST01();
 
     } catch (err) {
