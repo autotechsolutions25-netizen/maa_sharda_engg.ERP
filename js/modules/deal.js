@@ -1,5 +1,5 @@
 // =========================================================================
-// MODULE 3: DEAL01 (FINAL: DROPDOWN ITEMS + AUTO HSN/PRICE/GST + LIVE TOTAL)
+// MODULE 3: DEAL01 (FINAL: DROPDOWN ITEMS + AUTO HSN/PRICE/GST + LIVE BASIC & TOTAL)
 // =========================================================================
 let activeDealCode = '';
 let editingDealDbId = null;
@@ -381,7 +381,12 @@ function syncDealSummary() {
     const netProfit = totalSellBase - totalEffectiveBuy;
     const invoiceGrandTotal = totalSellBase + totalSellGst;
 
-    // Live Invoice Amount update on Deal tab header line
+    // Live Basic Price (Excl. GST) & Invoice Total (Incl. GST) update on Deal tab header line
+    const liveBasicEl = document.getElementById('deal-live-basic-total');
+    if (liveBasicEl) {
+        liveBasicEl.innerText = formatINR(totalSellBase);
+    }
+
     const liveTotalEl = document.getElementById('deal-live-invoice-total');
     if (liveTotalEl) {
         liveTotalEl.innerText = formatINR(invoiceGrandTotal);
