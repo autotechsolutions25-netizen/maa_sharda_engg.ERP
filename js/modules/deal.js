@@ -492,7 +492,7 @@ async function saveDeal(mode = 'ONLY') {
     editingDealDbId = null;
 
     if (mode === 'ONLY') {
-        alert(`Invoice ${savedCode} successfully save ho gaya hai!`);
+        alert(`Invoice ${savedCode} successfully saved!`);
         loadModule('HIST01');
     } else {
         localStorage.setItem('selected_doc_type', mode);
