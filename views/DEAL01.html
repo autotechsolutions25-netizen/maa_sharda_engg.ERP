@@ -88,9 +88,14 @@
             <span>
                 <i class="fas fa-info-circle mr-1"></i> All the items from that time the investments are appearing here automatically. Enter the <b>Vendor (from Party Master)</b>, <b>Unit</b>, <b>Qty</b>, and <b>Selling Price / Margin %</b> for each item.
             </span>
-            <span class="bg-emerald-600 text-white font-bold px-3 py-1 rounded-lg whitespace-nowrap shadow-sm">
-                Invoice Total (incl. GST): <span id="deal-live-invoice-total" class="font-mono">₹0.00</span>
-            </span>
+            <div class="flex flex-wrap items-center gap-2 whitespace-nowrap">
+                <span class="bg-slate-700 text-white font-bold px-3 py-1 rounded-lg shadow-sm">
+                    Basic Price (Excl. GST): <span id="deal-live-basic-total" class="font-mono">₹0.00</span>
+                </span>
+                <span class="bg-emerald-600 text-white font-bold px-3 py-1 rounded-lg shadow-sm">
+                    Invoice Total (Incl. GST): <span id="deal-live-invoice-total" class="font-mono">₹0.00</span>
+                </span>
+            </div>
         </div>
 
         <div class="border rounded-xl overflow-hidden">
