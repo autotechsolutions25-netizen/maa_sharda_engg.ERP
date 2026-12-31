@@ -168,28 +168,39 @@ const gstStr = (clientObj.gst || '').trim().toUpperCase();
         `;
     });
 
-    const grandTotal = taxableTotal + totalTax;
+const roundOffVal = Number(deal.round_off || 0);
+    const grandTotal = taxableTotal + totalTax + roundOffVal;
 
     let taxBreakupRows = '';
     if (totalTax > 0) {
         if (isInterstate) {
-            taxBreakupRows = `
+            taxBreakupRows += `
                 <tr>
                     <td>IGST</td>
-                    <td style="text-align:right; font-weight:600;">₹ ${totalTax.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                    <td style="text-align:right; font-weight:600;">₹ ${totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>`;
         } else {
             const half = totalTax / 2;
-            taxBreakupRows = `
+            taxBreakupRows += `
                 <tr>
                     <td>CGST</td>
-                    <td style="text-align:right; font-weight:600;">₹ ${half.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                    <td style="text-align:right; font-weight:600;">₹ ${half.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>
                 <tr>
                     <td>SGST</td>
-                    <td style="text-align:right; font-weight:600;">₹ ${half.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                    <td style="text-align:right; font-weight:600;">₹ ${half.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>`;
         }
+    }
+
+    // Round Off row (sirf tab dikhega jab Round Off 0 na ho)
+    if (roundOffVal !== 0) {
+        const sign = roundOffVal > 0 ? '+' : '-';
+        taxBreakupRows += `
+            <tr>
+                <td>Round Off</td>
+                <td style="text-align:right; font-weight:600;">${sign} ₹ ${Math.abs(roundOffVal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            </tr>`;
     }
 
     const termsArr = Array.isArray(deal.terms) && deal.terms.length > 0
