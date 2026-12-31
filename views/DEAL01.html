@@ -39,7 +39,7 @@
                 </select>
             </div>
             <div class="sm:col-span-3">
-                <label class="block text-xs font-bold text-slate-600">Work Description (Invoice Header ke liye)</label>
+                <label class="block text-xs font-bold text-slate-600">Work Description </label>
                 <input type="text" id="d-work-desc" oninput="syncDealSummary()" placeholder="e.g. Supply of industrial spare parts" class="w-full mt-1 p-2 border rounded-lg text-sm bg-white">
             </div>
         </div>
@@ -82,7 +82,7 @@
     <div id="deal-tab-deal" class="hidden space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2.5 rounded-xl text-xs">
             <span>
-                <i class="fas fa-info-circle mr-1"></i> Investment tab ke saare items yahan automatic dikh rahe hain. Har item ka <b>Vendor (Party Master se)</b>, <b>Unit</b>, <b>Qty</b>, aur <b>Selling Price / Margin %</b> bharein.
+                <i class="fas fa-info-circle mr-1"></i> All the items from that time—the investments—are appearing here automatically. Enter the <b>Vendor (from Party Master)</b>, <b>Unit</b>, <b>Qty</b>, and <b>Selling Price / Margin %</b> for each item.
             </span>
             <span class="bg-emerald-600 text-white font-bold px-3 py-1 rounded-lg whitespace-nowrap shadow-sm">
                 Invoice Total (incl. GST): <span id="deal-live-invoice-total" class="font-mono">₹0.00</span>
@@ -94,9 +94,9 @@
                 <table class="w-full text-left text-xs min-w-[920px]">
                     <thead class="bg-emerald-900 text-white uppercase">
                         <tr>
-                            <th class="p-2.5">Material (From Investment)</th>
+                            <th class="p-2.5">Material </th>
                             <th class="p-2.5 w-24 text-right">Cost Price</th>
-                            <th class="p-2.5 w-44">Purchase From (Vendor)</th>
+                            <th class="p-2.5 w-44">Purchase From </th>
                             <th class="p-2.5 w-24 text-center">Unit</th>
                             <th class="p-2.5 w-20">Qty</th>
                             <th class="p-2.5 w-24">Margin %</th>
