@@ -45,6 +45,38 @@ function toggleRoundOff() {
     syncDealSummary();
 }
 
+
+function togglePaymentMode(source) {
+    const advChk = document.getElementById('d-adv-enable');
+    const fullChk = document.getElementById('d-full-paid');
+    const inp = document.getElementById('d-received-val');
+    if (!advChk || !fullChk || !inp) return;
+
+    // Ek samay mein sirf ek mode active rahega
+    if (source === 'ADV' && advChk.checked) {
+        fullChk.checked = false;
+    } else if (source === 'FULL' && fullChk.checked) {
+        advChk.checked = false;
+    }
+
+    if (advChk.checked) {
+        inp.disabled = false;
+        inp.classList.remove('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed');
+        inp.classList.add('bg-white', 'text-slate-900', 'border-blue-500', 'ring-1', 'ring-blue-200');
+        inp.focus();
+    } else if (fullChk.checked) {
+        inp.disabled = true;
+        inp.classList.remove('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed');
+        inp.classList.add('bg-emerald-100', 'text-emerald-900', 'border-emerald-500');
+    } else {
+        inp.disabled = true;
+        inp.value = '';
+        inp.classList.add('bg-slate-200', 'text-slate-400', 'opacity-50', 'blur-[0.4px]', 'cursor-not-allowed');
+        inp.classList.remove('bg-white', 'bg-emerald-100', 'text-slate-900', 'text-emerald-900', 'border-blue-500', 'border-emerald-500', 'ring-1', 'ring-blue-200');
+    }
+    syncDealSummary();
+}
+
 function renderDealTerms() {
     const el = document.getElementById('deal-terms-list');
     if (!el) return;
