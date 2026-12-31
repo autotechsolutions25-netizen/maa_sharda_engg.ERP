@@ -74,7 +74,7 @@ async function loadModule(tcode, el = null) {
         </div>
     `;
     title.innerText = MODULE_TITLES[tcode] || `Transaction: ${tcode}`;
-    sub.innerText = `T-Code: ${tcode} • Cloud Module`;
+    sub.innerText = `T-Code: ${tcode} `;
 
     try {
         const response = await fetch(`views/${tcode}.html?v=${Date.now()}`);
