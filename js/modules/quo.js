@@ -104,13 +104,33 @@ async function renderDocument() {
     const clientObj = cachedParties.find(p => p.name === deal.client_name) || { addr: '', gst: '', contact: '' };
 
 const gstStr = (clientObj.gst || '').trim().toUpperCase();
-    const stateCode = (clientObj.state_code || (/^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '20')).trim();
-    const isInterstate = stateCode !== '20'; // 20 = Jharkhand (Maa Sharda Engineering)
+    const gstStateCode = /^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '';
+
+    // Priority 1: GSTIN ke first 2 digits (sabse accurate)
+    // Priority 2: CLI01 mein saved state_code
+    // Priority 3: Default Jharkhand ('20')
+    const stateCode = gstStateCode || String(clientObj.state_code || '').trim() || '20';
+
+    const SUPPLIER_STATE_CODE = '20'; // Maa Sharda Engineering (Jharkhand)
+    const isInterstate = stateCode !== SUPPLIER_STATE_CODE;
 
     const clientMobile = extractMobileOnly(clientObj.contact);
     const clientPan = extractPanFromGst(gstStr);
-    const placeOfSupply = clientObj.state
-        ? `${clientObj.state} (${stateCode})`
+
+    const STATE_NAME_MAP = {
+        '01':'Jammu & Kashmir', '02':'Himachal Pradesh', '03':'Punjab', '04':'Chandigarh',
+        '05':'Uttarakhand', '06':'Haryana', '07':'Delhi', '08':'Rajasthan', '09':'Uttar Pradesh',
+        '10':'Bihar', '11':'Sikkim', '12':'Arunachal Pradesh', '13':'Nagaland', '14':'Manipur',
+        '15':'Mizoram', '16':'Tripura', '17':'Meghalaya', '18':'Assam', '19':'West Bengal',
+        '20':'Jharkhand', '21':'Odisha', '22':'Chhattisgarh', '23':'Madhya Pradesh', '24':'Gujarat',
+        '26':'Dadra & Nagar Haveli and Daman & Diu', '27':'Maharashtra', '29':'Karnataka',
+        '30':'Goa', '31':'Lakshadweep', '32':'Kerala', '33':'Tamil Nadu', '34':'Puducherry',
+        '35':'Andaman & Nicobar', '36':'Telangana', '37':'Andhra Pradesh', '38':'Ladakh'
+    };
+
+    const resolvedStateName = STATE_NAME_MAP[stateCode] || clientObj.state || '';
+    const placeOfSupply = resolvedStateName
+        ? `${resolvedStateName} (${stateCode})`
         : (clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-');
 
     let rowsHtml = '', taxableTotal = 0, totalTax = 0, totalQty = 0;
