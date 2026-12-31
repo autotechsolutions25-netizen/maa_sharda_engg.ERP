@@ -1,5 +1,5 @@
 // =========================================================================
-// MODULE 4: QUO01 (EXTERNAL TEMPLATE: views/format.html + HSN AUTO-FILL)
+// MODULE 4: QUO01 (100% EXACT INVOICE_2 LAYOUT + MOBILE/PAN/TAX AUTO-FILL)
 // =========================================================================
 let cachedInvoiceTemplate = null;
 let cachedQuoItemsMaster = [];
@@ -15,28 +15,41 @@ async function loadInvoiceTemplate() {
 }
 
 // Helper: Number to Indian Words
-const _ones = ['', 'ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN','ELEVEN','TWELVE','THIRTEEN','FOURTEEN','FIFTEEN','SIXTEEN','SEVENTEEN','EIGHTEEN','NINETEEN'];
-const _tens = ['', '', 'TWENTY','THIRTY','FORTY','FIFTY','SIXTY','SEVENTY','EIGHTY','NINETY'];
+const _ones = ['', 'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+const _tens = ['', '', 'Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
 function _underThousand(n) {
     let s = '';
-    if (n >= 100) { s += _ones[Math.floor(n / 100)] + ' HUNDRED '; n %= 100; }
+    if (n >= 100) { s += _ones[Math.floor(n / 100)] + ' Hundred '; n %= 100; }
     if (n >= 20) { s += _tens[Math.floor(n / 10)] + ' '; n %= 10; }
     if (n > 0) s += _ones[n] + ' ';
     return s.trim();
 }
 function numberToWords(n) {
     n = Math.round(Number(n || 0));
-    if (!n) return 'ZERO';
+    if (!n) return 'Zero';
     if (n > 999999999) return String(n);
     const parts = [];
     const crore = Math.floor(n / 10000000); n %= 10000000;
     const lakh = Math.floor(n / 100000); n %= 100000;
     const thousand = Math.floor(n / 1000); n %= 1000;
-    if (crore) parts.push(_underThousand(crore) + ' CRORE');
-    if (lakh) parts.push(_underThousand(lakh) + ' LAKH');
-    if (thousand) parts.push(_underThousand(thousand) + ' THOUSAND');
+    if (crore) parts.push(_underThousand(crore) + ' Crore');
+    if (lakh) parts.push(_underThousand(lakh) + ' Lakh');
+    if (thousand) parts.push(_underThousand(thousand) + ' Thousand');
     if (n) parts.push(_underThousand(n));
     return parts.join(' ').trim();
+}
+
+// Helper: Contact text ("Mr. Sharma - 9876543210") se SIRF Mobile Number nikalna
+function extractMobileOnly(contactStr) {
+    if (!contactStr) return '-';
+    const match = String(contactStr).match(/(\+?91[\s-]?)?[6-9]\d{9}/);
+    return match ? match[0].replace(/\D/g, '').slice(-10) : '-';
+}
+
+// Helper: GSTIN se PAN Number (characters 3 to 12) auto-extract karna
+function extractPanFromGst(gstStr) {
+    const clean = (gstStr || '').trim().toUpperCase();
+    return clean.length >= 12 ? clean.substring(2, 12) : '-';
 }
 
 async function initQUO01() {
@@ -97,55 +110,84 @@ async function renderDocument() {
     if (!sel || !docEl || cachedDeals.length === 0) return;
 
     const deal = cachedDeals.find(d => d.deal_code === sel.value) || cachedDeals[0];
-    const docType = document.getElementById('q-doc-type')?.value || 'INVOICE';
+    const docType = document.getElementById('q-doc-type')?.value || 'TAX INVOICE';
     const docNo = document.getElementById('q-doc-no')?.value || deal.deal_code;
-    const clientObj = cachedParties.find(p => p.name === deal.client_name) || { addr: 'Client Site Address', gst: 'N/A', contact: '' };
+    const clientObj = cachedParties.find(p => p.name === deal.client_name) || { addr: '', gst: '', contact: '' };
 
-    // Extract State Code from first 2 digits of GSTIN if available
-    const gstStr = (clientObj.gst || '').trim();
-    const stateCode = /^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '-';
+    const gstStr = (clientObj.gst || '').trim().toUpperCase();
+    const stateCode = /^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '20';
+    const isInterstate = stateCode !== '20'; // 20 = Jharkhand (Maa Sharda Engineering)
 
-    let rowsHtml = '', netTotal = 0;
+    const clientMobile = extractMobileOnly(clientObj.contact);
+    const clientPan = extractPanFromGst(gstStr);
+    const placeOfSupply = clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-';
+
+    let rowsHtml = '';
+    let taxableTotal = 0;
+    let totalTax = 0;
+    let totalQty = 0;
     const items = deal.items || [];
-    items.forEach((it, i) => {
+
+    items.forEach((it) => {
         const qty = Number(it.qty || 0);
         const rate = Number(it.sellRate || 0);
-        const amt = qty * rate;
-        netTotal += amt;
+        const gstPct = Number(it.gstPct ?? 18);
+        const baseAmt = qty * rate;
+        const taxAmt = (baseAmt * gstPct) / 100;
+        const lineTotal = baseAmt + taxAmt;
 
-        let descText = it.desc || 'Material Item';
+        totalQty += qty;
+        taxableTotal += baseAmt;
+        totalTax += taxAmt;
+
+        let descText = (it.desc || 'Material Item').trim();
         let hsnText = (it.hsn || '').trim() || '-';
 
-        // Fallback 1: Lookup HSN from items_summary by exact name
         if (hsnText === '-') {
             const matched = cachedQuoItemsMaster.find(m =>
-                (m.name || '').trim().toLowerCase() === descText.trim().toLowerCase()
+                (m.name || '').trim().toLowerCase() === descText.toLowerCase()
             );
-            if (matched && matched.hsn_code) {
-                hsnText = matched.hsn_code;
-            }
+            if (matched && matched.hsn_code) hsnText = matched.hsn_code;
         }
 
-        // Fallback 2: Extract HSN from description like "(HSN 8481)"
-        const hsnMatch = descText.match(/HSN\s*:?\s*(\d{4,8})/i);
-        if (hsnText === '-' && hsnMatch) {
-            hsnText = hsnMatch[1];
-        }
+        const unitText = (it.unit || 'PCS').toUpperCase();
 
         rowsHtml += `
             <tr>
-                <td class="center">${i + 1}</td>
                 <td>${descText}</td>
                 <td class="center">${hsnText}</td>
-                <td class="center">${qty}</td>
-                <td class="center">${it.unit || "No's"}</td>
-                <td class="right">${rate.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                <td class="right">${amt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td class="center">${qty} ${unitText}</td>
+                <td class="right">${rate.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                <td class="right">${taxAmt.toLocaleString('en-IN', { maximumFractionDigits: 2 })}<span class="tax-pct">(${gstPct}%)</span></td>
+                <td class="right bold">${lineTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
             </tr>
         `;
     });
 
-    const workDesc = (deal.work_desc || '').trim() || (items.length > 0 ? (items[0].desc || 'Supply of Industrial Automation Spare Parts') : 'Supply of Industrial Spare Parts');
+    const grandTotal = taxableTotal + totalTax;
+
+    // Tax Breakup Rows (Interstate -> IGST, Same State Jharkhand -> CGST + SGST)
+    let taxBreakupRows = '';
+    if (totalTax > 0) {
+        if (isInterstate) {
+            taxBreakupRows = `
+                <tr>
+                    <td>IGST</td>
+                    <td style="text-align:right; font-weight:600;">₹ ${totalTax.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                </tr>`;
+        } else {
+            const half = totalTax / 2;
+            taxBreakupRows = `
+                <tr>
+                    <td>CGST</td>
+                    <td style="text-align:right; font-weight:600;">₹ ${half.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                </tr>
+                <tr>
+                    <td>SGST</td>
+                    <td style="text-align:right; font-weight:600;">₹ ${half.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                </tr>`;
+        }
+    }
 
     try {
         let template = await loadInvoiceTemplate();
@@ -154,23 +196,27 @@ async function renderDocument() {
             '{{DOC_TYPE}}': docType,
             '{{DOC_NO}}': docNo,
             '{{DOC_DATE}}': new Date().toLocaleDateString('en-IN'),
-            '{{CLIENT_PO}}': deal.client_po || 'As per discussion',
+            '{{CLIENT_PO}}': deal.client_po || '-',
             '{{CLIENT_NAME}}': deal.client_name || '',
             '{{CLIENT_ADDR}}': clientObj.addr || '',
-            '{{CLIENT_CONTACT}}': clientObj.contact || '-',
+            '{{CLIENT_MOBILE}}': clientMobile,
             '{{CLIENT_GST}}': gstStr || 'N/A',
-            '{{STATE_CODE}}': stateCode,
-            '{{WORK_DESC}}': workDesc,
+            '{{CLIENT_PAN}}': clientPan,
+            '{{PLACE_OF_SUPPLY}}': placeOfSupply,
             '{{ITEMS_ROWS}}': rowsHtml,
-            '{{NET_TOTAL}}': netTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-            '{{AMOUNT_WORDS}}': numberToWords(netTotal) + ' RUPEES ONLY'
+            '{{TOTAL_QTY}}': totalQty,
+            '{{TOTAL_TAX}}': totalTax.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
+            '{{TAXABLE_TOTAL}}': taxableTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
+            '{{TAX_BREAKUP_ROWS}}': taxBreakupRows,
+            '{{NET_TOTAL}}': grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
+            '{{RECEIVED_AMOUNT}}': '0',
+            '{{AMOUNT_WORDS}}': numberToWords(grandTotal) + ' Rupees'
         };
 
         Object.keys(replacements).forEach(key => {
             template = template.split(key).join(replacements[key]);
         });
 
-        // Remove outer border/padding of wrapper so A4 sheet renders cleanly
         docEl.className = 'bg-white mx-auto shadow-sm';
         docEl.innerHTML = template;
     } catch (err) {
@@ -190,7 +236,7 @@ async function downloadDocumentPDF() {
         return;
     }
     const docType = (document.getElementById('q-doc-type')?.value || 'DOCUMENT').replace(/\s+/g, '_');
-    const docNo = (document.getElementById('q-doc-no')?.value || 'ATS').replace(/[\/\\]/g, '-');
+    const docNo = (document.getElementById('q-doc-no')?.value || 'MSE').replace(/[\/\\]/g, '-');
     const btn = document.getElementById('btn-save-pdf');
     if (btn) { btn.innerText = 'Saving...'; btn.disabled = true; }
 
