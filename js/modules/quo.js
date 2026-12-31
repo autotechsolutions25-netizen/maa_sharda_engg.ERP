@@ -1,7 +1,8 @@
 // =========================================================================
-// MODULE 4: QUO01 (EXTERNAL TEMPLATE: views/format.html)
+// MODULE 4: QUO01 (EXTERNAL TEMPLATE: views/format.html + HSN AUTO-FILL)
 // =========================================================================
 let cachedInvoiceTemplate = null;
+let cachedQuoItemsMaster = [];
 
 async function loadInvoiceTemplate() {
     if (cachedInvoiceTemplate) return cachedInvoiceTemplate;
@@ -43,8 +44,15 @@ async function initQUO01() {
     const docEl = document.getElementById('printable-doc');
     if (!sel || !docEl) return;
 
-    const { data: deals, error: dErr } = await sb.from('deals').select('*').order('created_at', { ascending: false });
-    const { data: parties } = await sb.from('parties').select('*');
+    const [
+        { data: deals, error: dErr },
+        { data: parties },
+        { data: masterItems }
+    ] = await Promise.all([
+        sb.from('deals').select('*').order('created_at', { ascending: false }),
+        sb.from('parties').select('*'),
+        sb.from('items_summary').select('name, hsn_code, unit, gst_rate')
+    ]);
 
     if (dErr) {
         docEl.innerHTML = `<div class="text-center py-12 text-rose-600 font-bold">Error loading invoices: ${dErr.message}</div>`;
@@ -53,6 +61,7 @@ async function initQUO01() {
 
     cachedDeals = deals || [];
     cachedParties = parties || [];
+    cachedQuoItemsMaster = masterItems || [];
 
     if (cachedDeals.length === 0) {
         docEl.innerHTML = `<div class="text-center py-12 text-slate-400">Pehle <b>DEAL01</b> mein jakar ek Invoice / Deal banayein.</div>`;
@@ -104,9 +113,20 @@ async function renderDocument() {
         const amt = qty * rate;
         netTotal += amt;
 
-        // Try to extract HSN from description if written like "(HSN 8481)"
         let descText = it.desc || 'Material Item';
-        let hsnText = it.hsn || '-';
+        let hsnText = (it.hsn || '').trim() || '-';
+
+        // Fallback 1: Lookup HSN from items_summary by exact name
+        if (hsnText === '-') {
+            const matched = cachedQuoItemsMaster.find(m =>
+                (m.name || '').trim().toLowerCase() === descText.trim().toLowerCase()
+            );
+            if (matched && matched.hsn_code) {
+                hsnText = matched.hsn_code;
+            }
+        }
+
+        // Fallback 2: Extract HSN from description like "(HSN 8481)"
         const hsnMatch = descText.match(/HSN\s*:?\s*(\d{4,8})/i);
         if (hsnText === '-' && hsnMatch) {
             hsnText = hsnMatch[1];
@@ -126,7 +146,6 @@ async function renderDocument() {
     });
 
     const workDesc = (deal.work_desc || '').trim() || (items.length > 0 ? (items[0].desc || 'Supply of Industrial Automation Spare Parts') : 'Supply of Industrial Spare Parts');
-    
 
     try {
         let template = await loadInvoiceTemplate();
