@@ -1,0 +1,61 @@
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left Form: Add / Edit Item -->
+    <div class="bg-slate-50 p-4 md:p-5 rounded-xl border border-slate-200">
+        <h3 id="item-form-title" class="font-bold text-slate-800 mb-4">
+            <i class="fas fa-box text-blue-600 mr-2"></i>Add New Item
+        </h3>
+        <form onsubmit="saveItem(event)" class="space-y-3 text-sm">
+            <input type="hidden" id="item-id">
+            <div>
+                <label class="block text-xs font-bold text-slate-600">Item Name</label>
+                <input type="text" id="item-name" placeholder="e.g. Hydraulic Pipe / Motor" class="w-full mt-1 p-2 border rounded-lg bg-white" required>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600">Unit (Optional)</label>
+                <input type="text" id="item-unit" placeholder="PCS / MTR / KG / NOS" value="PCS" class="w-full mt-1 p-2 border rounded-lg bg-white uppercase">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600">Cost Price (₹)</label>
+                <input type="number" step="0.01" id="item-cost" placeholder="0.00" class="w-full mt-1 p-2 border rounded-lg bg-white" required>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600">Selling Price (₹)</label>
+                <input type="number" step="0.01" id="item-sell" placeholder="0.00" class="w-full mt-1 p-2 border rounded-lg bg-white" required>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600">Last Selling Price (₹)</label>
+                <input type="number" step="0.01" id="item-last-sell" placeholder="0.00" class="w-full mt-1 p-2 border rounded-lg bg-white">
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button type="submit" id="btn-save-item" class="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-bold hover:bg-blue-700">
+                    Save Item
+                </button>
+                <button type="button" id="btn-cancel-item" onclick="resetItemForm()" class="hidden px-4 bg-slate-300 text-slate-700 py-2.5 rounded-lg font-bold hover:bg-slate-400">
+                    Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Right Table: Items Summary List -->
+    <div class="lg:col-span-2 border border-slate-200 rounded-xl overflow-hidden bg-white">
+        <div class="bg-slate-50 px-4 py-3 border-b flex justify-between items-center">
+            <span class="font-bold text-sm text-slate-700">Items Summary & Rates</span>
+            <input type="text" id="item-search" oninput="filterItems()" placeholder="Search item..." class="text-xs px-3 py-1.5 border rounded-lg bg-white w-44">
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs md:text-sm">
+                <thead class="bg-slate-100 text-xs uppercase text-slate-600">
+                    <tr>
+                        <th class="p-3">Item Name</th>
+                        <th class="p-3 text-right">Cost Price</th>
+                        <th class="p-3 text-right">Selling Price</th>
+                        <th class="p-3 text-right">Last Selling Price</th>
+                        <th class="p-3 text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="item-list" class="divide-y"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
