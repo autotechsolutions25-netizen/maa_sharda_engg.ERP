@@ -39,9 +39,13 @@
                 </select>
             </div>
             <div class="sm:col-span-3">
-                <label class="block text-xs font-bold text-slate-600">Work Description </label>
+                <label class="block text-xs font-bold text-slate-600">Work Description</label>
                 <input type="text" id="d-work-desc" oninput="syncDealSummary()" placeholder="e.g. Supply of industrial spare parts" class="w-full mt-1 p-2 border rounded-lg text-sm bg-white">
             </div>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2 rounded-xl text-xs">
+            <i class="fas fa-info-circle mr-1"></i> Niche dropdown se <b>Item</b> select karein — uska <b>HSN Code, Cost Price aur GST %</b> automatically fill ho jayega.
         </div>
 
         <div class="border rounded-xl overflow-hidden">
@@ -50,7 +54,7 @@
                     <thead class="bg-slate-800 text-white uppercase">
                         <tr>
                             <th class="p-2.5 w-10 text-center">#</th>
-                            <th class="p-2.5">Material Description</th>
+                            <th class="p-2.5">Material Description (Select Item)</th>
                             <th class="p-2.5 w-28">HSN / SAC</th>
                             <th class="p-2.5 w-32">Cost Price (₹ / Unit)</th>
                             <th class="p-2.5 w-24">GST %</th>
@@ -94,9 +98,9 @@
                 <table class="w-full text-left text-xs min-w-[920px]">
                     <thead class="bg-emerald-900 text-white uppercase">
                         <tr>
-                            <th class="p-2.5">Material </th>
+                            <th class="p-2.5">Material</th>
                             <th class="p-2.5 w-24 text-right">Cost Price</th>
-                            <th class="p-2.5 w-44">Purchase From </th>
+                            <th class="p-2.5 w-44">Purchase From</th>
                             <th class="p-2.5 w-24 text-center">Unit</th>
                             <th class="p-2.5 w-20">Qty</th>
                             <th class="p-2.5 w-24">Margin %</th>
