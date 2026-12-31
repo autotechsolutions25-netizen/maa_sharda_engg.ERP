@@ -106,13 +106,12 @@ async function renderDocument() {
 const gstStr = (clientObj.gst || '').trim().toUpperCase();
     const stateCode = (clientObj.state_code || (/^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '20')).trim();
     const isInterstate = stateCode !== '20'; // 20 = Jharkhand (Maa Sharda Engineering)
-    const placeOfSupply = clientObj.state
-        ? `${clientObj.state} (${stateCode})`
-        : (clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-');
 
     const clientMobile = extractMobileOnly(clientObj.contact);
     const clientPan = extractPanFromGst(gstStr);
-    const placeOfSupply = clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-';
+    const placeOfSupply = clientObj.state
+        ? `${clientObj.state} (${stateCode})`
+        : (clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-');
 
     let rowsHtml = '', taxableTotal = 0, totalTax = 0, totalQty = 0;
     const items = deal.items || [];
