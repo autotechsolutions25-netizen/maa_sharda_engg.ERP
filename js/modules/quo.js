@@ -1,5 +1,5 @@
 // =========================================================================
-// MODULE 4: QUO01 (100% EXACT INVOICE_2 LAYOUT + MOBILE/PAN/TAX AUTO-FILL)
+// MODULE 4: QUO01 (EXACT 6-COL LAYOUT + GST + TERMS + TRANSPORT)
 // =========================================================================
 let cachedInvoiceTemplate = null;
 let cachedQuoItemsMaster = [];
@@ -7,14 +7,11 @@ let cachedQuoItemsMaster = [];
 async function loadInvoiceTemplate() {
     if (cachedInvoiceTemplate) return cachedInvoiceTemplate;
     const res = await fetch(`views/format.html?v=${Date.now()}`);
-    if (!res.ok) {
-        throw new Error('views/format.html file nahi mili. Kripya check karein.');
-    }
+    if (!res.ok) throw new Error('views/format.html file nahi mili.');
     cachedInvoiceTemplate = await res.text();
     return cachedInvoiceTemplate;
 }
 
-// Helper: Number to Indian Words
 const _ones = ['', 'One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
 const _tens = ['', '', 'Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
 function _underThousand(n) {
@@ -39,14 +36,12 @@ function numberToWords(n) {
     return parts.join(' ').trim();
 }
 
-// Helper: Contact text ("Mr. Sharma - 9876543210") se SIRF Mobile Number nikalna
 function extractMobileOnly(contactStr) {
     if (!contactStr) return '-';
     const match = String(contactStr).match(/(\+?91[\s-]?)?[6-9]\d{9}/);
     return match ? match[0].replace(/\D/g, '').slice(-10) : '-';
 }
 
-// Helper: GSTIN se PAN Number (characters 3 to 12) auto-extract karna
 function extractPanFromGst(gstStr) {
     const clean = (gstStr || '').trim().toUpperCase();
     return clean.length >= 12 ? clean.substring(2, 12) : '-';
@@ -57,11 +52,7 @@ async function initQUO01() {
     const docEl = document.getElementById('printable-doc');
     if (!sel || !docEl) return;
 
-    const [
-        { data: deals, error: dErr },
-        { data: parties },
-        { data: masterItems }
-    ] = await Promise.all([
+    const [{ data: deals, error: dErr }, { data: parties }, { data: masterItems }] = await Promise.all([
         sb.from('deals').select('*').order('created_at', { ascending: false }),
         sb.from('parties').select('*'),
         sb.from('items_summary').select('name, hsn_code, unit, gst_rate')
@@ -76,7 +67,7 @@ async function initQUO01() {
     cachedParties = parties || [];
     cachedQuoItemsMaster = masterItems || [];
 
-    if (cachedDeals.length === 0) {
+    if (!cachedDeals.length) {
         docEl.innerHTML = `<div class="text-center py-12 text-slate-400">Pehle <b>DEAL01</b> mein jakar ek Invoice / Deal banayein.</div>`;
         return;
     }
@@ -98,16 +89,14 @@ async function initQUO01() {
 async function syncDocNoAndRender() {
     const sel = document.getElementById('q-deal-select');
     const docNoEl = document.getElementById('q-doc-no');
-    if (sel && docNoEl && sel.value) {
-        docNoEl.value = sel.value;
-    }
+    if (sel && docNoEl && sel.value) docNoEl.value = sel.value;
     await renderDocument();
 }
 
 async function renderDocument() {
     const sel = document.getElementById('q-deal-select');
     const docEl = document.getElementById('printable-doc');
-    if (!sel || !docEl || cachedDeals.length === 0) return;
+    if (!sel || !docEl || !cachedDeals.length) return;
 
     const deal = cachedDeals.find(d => d.deal_code === sel.value) || cachedDeals[0];
     const docType = document.getElementById('q-doc-type')?.value || 'TAX INVOICE';
@@ -116,16 +105,13 @@ async function renderDocument() {
 
     const gstStr = (clientObj.gst || '').trim().toUpperCase();
     const stateCode = /^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '20';
-    const isInterstate = stateCode !== '20'; // 20 = Jharkhand (Maa Sharda Engineering)
+    const isInterstate = stateCode !== '20';
 
     const clientMobile = extractMobileOnly(clientObj.contact);
     const clientPan = extractPanFromGst(gstStr);
     const placeOfSupply = clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-';
 
-    let rowsHtml = '';
-    let taxableTotal = 0;
-    let totalTax = 0;
-    let totalQty = 0;
+    let rowsHtml = '', taxableTotal = 0, totalTax = 0, totalQty = 0;
     const items = deal.items || [];
 
     items.forEach((it) => {
@@ -142,14 +128,10 @@ async function renderDocument() {
 
         let descText = (it.desc || 'Material Item').trim();
         let hsnText = (it.hsn || '').trim() || '-';
-
         if (hsnText === '-') {
-            const matched = cachedQuoItemsMaster.find(m =>
-                (m.name || '').trim().toLowerCase() === descText.toLowerCase()
-            );
+            const matched = cachedQuoItemsMaster.find(m => (m.name || '').trim().toLowerCase() === descText.toLowerCase());
             if (matched && matched.hsn_code) hsnText = matched.hsn_code;
         }
-
         const unitText = (it.unit || 'PCS').toUpperCase();
 
         rowsHtml += `
@@ -166,7 +148,6 @@ async function renderDocument() {
 
     const grandTotal = taxableTotal + totalTax;
 
-    // Tax Breakup Rows (Interstate -> IGST, Same State Jharkhand -> CGST + SGST)
     let taxBreakupRows = '';
     if (totalTax > 0) {
         if (isInterstate) {
@@ -189,14 +170,19 @@ async function renderDocument() {
         }
     }
 
+    const termsArr = Array.isArray(deal.terms) && deal.terms.length > 0
+        ? deal.terms
+        : ['Goods once sold will not be taken back or exchanged.'];
+    const termsHtml = termsArr.map(t => `<li>${t}</li>`).join('');
+
     try {
         let template = await loadInvoiceTemplate();
-
         const replacements = {
             '{{DOC_TYPE}}': docType,
             '{{DOC_NO}}': docNo,
             '{{DOC_DATE}}': new Date().toLocaleDateString('en-IN'),
             '{{CLIENT_PO}}': deal.client_po || '-',
+            '{{TRANSPORT_TEXT}}': deal.transport || 'material delivered',
             '{{CLIENT_NAME}}': deal.client_name || '',
             '{{CLIENT_ADDR}}': clientObj.addr || '',
             '{{CLIENT_MOBILE}}': clientMobile,
@@ -208,6 +194,7 @@ async function renderDocument() {
             '{{TOTAL_TAX}}': totalTax.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
             '{{TAXABLE_TOTAL}}': taxableTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
             '{{TAX_BREAKUP_ROWS}}': taxBreakupRows,
+            '{{TERMS_LIST}}': termsHtml,
             '{{NET_TOTAL}}': grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
             '{{RECEIVED_AMOUNT}}': '0',
             '{{AMOUNT_WORDS}}': numberToWords(grandTotal) + ' Rupees'
@@ -232,7 +219,7 @@ async function downloadDocumentPDF() {
     const element = document.querySelector('#printable-doc .ats-inv') || document.getElementById('printable-doc');
     if (!element) return;
     if (typeof html2pdf === 'undefined') {
-        alert('PDF library load nahi hui hai. Please internet check karein ya Print button se "Save as PDF" chunein.');
+        alert('PDF library load nahi hui hai. Print button se "Save as PDF" chunein.');
         return;
     }
     const docType = (document.getElementById('q-doc-type')?.value || 'DOCUMENT').replace(/\s+/g, '_');
