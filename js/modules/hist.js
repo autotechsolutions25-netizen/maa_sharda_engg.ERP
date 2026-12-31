@@ -28,7 +28,7 @@ function renderDealHistory() {
     );
 
     if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Koi invoice record nahi mila.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No Invoices found</td></tr>`;
         return;
     }
 
