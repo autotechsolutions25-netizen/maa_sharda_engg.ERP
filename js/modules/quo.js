@@ -103,9 +103,10 @@ async function renderDocument() {
     const docNo = document.getElementById('q-doc-no')?.value || deal.deal_code;
     const clientObj = cachedParties.find(p => p.name === deal.client_name) || { addr: '', gst: '', contact: '' };
 
-    const gstStr = (clientObj.gst || '').trim().toUpperCase();
+const gstStr = (clientObj.gst || '').trim().toUpperCase();
     const stateCode = /^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '20';
     const isInterstate = stateCode !== '20';
+    const placeOfSupply = clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-';
 
     const clientMobile = extractMobileOnly(clientObj.contact);
     const clientPan = extractPanFromGst(gstStr);
