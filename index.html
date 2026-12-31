@@ -117,6 +117,17 @@
                         </div>
                     </div>
 
+                    <!-- NEW MENU: ITEMS SUMMARY -->
+                    <div>
+                        <button onclick="document.getElementById('sub-items').classList.toggle('hidden')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-slate-800 transition text-left">
+                            <span class="flex items-center"><i class="fas fa-box w-6 text-cyan-400"></i><span>Items Summary</span></span>
+                            <i class="fas fa-chevron-down text-xs text-slate-500"></i>
+                        </button>
+                        <div id="sub-items" class="pl-8 space-y-1 mt-1">
+                            <a href="#" onclick="loadModule('ITEM01', this)" class="nav-item block px-3 py-2 rounded text-xs hover:bg-slate-800 text-slate-400 hover:text-white">• Items Summary (ITEM01)</a>
+                        </div>
+                    </div>
+
                     <div>
                         <button onclick="document.getElementById('sub-deals').classList.toggle('hidden')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-slate-800 transition text-left">
                             <span class="flex items-center"><i class="fas fa-calculator w-6 text-emerald-400"></i><span>Utility</span></span>
@@ -180,7 +191,7 @@
     <!-- Module Logic Scripts -->
     <script src="js/modules/dash.js?v=3"></script>
     <script src="js/modules/cli.js?v=2"></script>
-    <script src="js/modules/item.js"></script>
+    <script src="js/modules/item.js?v=2"></script>
     <script src="js/modules/deal.js?v=2"></script>
     <script src="js/modules/quo.js?v=2"></script>
     <script src="js/modules/pay.js?v=2"></script>
