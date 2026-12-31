@@ -1,10 +1,11 @@
 // =========================================================================
-// MODULE 3: DEAL01 (AUTO INVOICE NO. + 3-TAB ENGINE + HSN + UNIT + WORK DESC)
+// MODULE 3: DEAL01 (AUTO INVOICE NO. + 3-TAB ENGINE + HSN AUTO-FILL)
 // =========================================================================
 let activeDealCode = '';
 let editingDealDbId = null;
 let dealItemsState = [];
 let dealVendorsList = [];
+let dealItemsMaster = []; // items_summary cache
 
 const UNIT_OPTIONS = ["No's", "Mtr", "Ltr", "Set", "Lum", "Pcs", "Kg", "Box", "Job", "Pair"];
 
@@ -24,12 +25,31 @@ async function getNextInvoiceNo() {
     return `ATS/2026-27/${maxNum + 1}`;
 }
 
+function ensureItemsDatalist() {
+    let dl = document.getElementById('deal-items-datalist');
+    if (!dl) {
+        dl = document.createElement('datalist');
+        dl.id = 'deal-items-datalist';
+        document.body.appendChild(dl);
+    }
+    dl.innerHTML = dealItemsMaster.map(item =>
+        `<option value="${(item.name || '').replace(/"/g, '&quot;')}">${item.hsn_code ? 'HSN: ' + item.hsn_code + ' | ' : ''}₹${item.selling_price || 0}</option>`
+    ).join('');
+}
+
 async function initDEAL01() {
     const badge = document.getElementById('deal-code-badge');
     if (!badge) return;
 
-    const { data: parties } = await sb.from('parties').select('*').order('name', { ascending: true });
+    const [{ data: parties }, { data: masterItems }] = await Promise.all([
+        sb.from('parties').select('*').order('name', { ascending: true }),
+        sb.from('items_summary').select('*').order('name', { ascending: true })
+    ]);
+
     const allParties = parties || [];
+    dealItemsMaster = masterItems || [];
+    ensureItemsDatalist();
+
     const clients = allParties.filter(p => p.type === 'CLIENT');
     dealVendorsList = allParties.filter(p => p.type === 'VENDOR');
 
@@ -142,7 +162,27 @@ function removeDealItem(idx) {
 function updateInvestItem(idx, field, val) {
     const it = dealItemsState[idx];
     if (!it) return;
-    if (field === 'desc') it.desc = val;
+
+    if (field === 'desc') {
+        it.desc = val;
+        // Auto-fill from items_summary if exact name matches
+        const matched = dealItemsMaster.find(m =>
+            (m.name || '').trim().toLowerCase() === val.trim().toLowerCase()
+        );
+        if (matched) {
+            it.hsn = matched.hsn_code || it.hsn;
+            it.unit = UNIT_OPTIONS.find(u => u.toLowerCase() === (matched.unit || '').toLowerCase()) || matched.unit || it.unit;
+            it.buyRate = Number(matched.cost_price || it.buyRate || 0);
+            it.gstPct = Number(matched.gst_rate ?? it.gstPct ?? 18);
+            const sellPrice = Number(matched.selling_price || 0);
+            if (sellPrice > 0) {
+                it.sellRate = sellPrice;
+                it.marginPct = it.buyRate > 0 ? Number((((it.sellRate - it.buyRate) / it.buyRate) * 100).toFixed(2)) : 0;
+            }
+            renderInvestTab();
+            renderDealTab();
+        }
+    }
     if (field === 'hsn') it.hsn = val;
     if (field === 'unit') it.unit = val;
     if (field === 'buyRate') {
@@ -193,7 +233,7 @@ function renderInvestTab() {
         <tr class="hover:bg-slate-50">
             <td class="p-2 text-center font-bold text-slate-400">${idx + 1}</td>
             <td class="p-2">
-                <input type="text" value="${(it.desc || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'desc', this.value)" placeholder="e.g. Industrial Valve 2-inch" class="w-full p-2 border rounded-lg">
+                <input type="text" list="deal-items-datalist" value="${(it.desc || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'desc', this.value)" placeholder="Select or type item name..." class="w-full p-2 border rounded-lg">
             </td>
             <td class="p-2">
                 <input type="text" value="${(it.hsn || '').replace(/"/g, '&quot;')}" oninput="updateInvestItem(${idx}, 'hsn', this.value)" placeholder="e.g. 8481" class="w-full p-2 border rounded-lg text-center font-mono">
