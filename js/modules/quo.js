@@ -106,10 +106,10 @@ async function renderDocument() {
 const gstStr = (clientObj.gst || '').trim().toUpperCase();
     const gstStateCode = /^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '';
 
-    // Priority 1: GSTIN ke first 2 digits (sabse accurate)
-    // Priority 2: CLI01 mein saved state_code
+    // Priority 1: CLI01 mein select kiya hua State Code (aapki choice)
+    // Priority 2: GSTIN ke first 2 digits (agar State select na ho)
     // Priority 3: Default Jharkhand ('20')
-    const stateCode = gstStateCode || String(clientObj.state_code || '').trim() || '20';
+    const stateCode = String(clientObj.state_code || '').trim() || gstStateCode || '20';
 
     const SUPPLIER_STATE_CODE = '20'; // Maa Sharda Engineering (Jharkhand)
     const isInterstate = stateCode !== SUPPLIER_STATE_CODE;
