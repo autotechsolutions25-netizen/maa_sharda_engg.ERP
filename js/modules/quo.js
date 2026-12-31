@@ -104,9 +104,11 @@ async function renderDocument() {
     const clientObj = cachedParties.find(p => p.name === deal.client_name) || { addr: '', gst: '', contact: '' };
 
 const gstStr = (clientObj.gst || '').trim().toUpperCase();
-    const stateCode = /^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '20';
-    const isInterstate = stateCode !== '20';
-    const placeOfSupply = clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-';
+    const stateCode = (clientObj.state_code || (/^\d{2}/.test(gstStr) ? gstStr.substring(0, 2) : '20')).trim();
+    const isInterstate = stateCode !== '20'; // 20 = Jharkhand (Maa Sharda Engineering)
+    const placeOfSupply = clientObj.state
+        ? `${clientObj.state} (${stateCode})`
+        : (clientObj.addr ? clientObj.addr.split(',').slice(-2).join(',').trim() : '-');
 
     const clientMobile = extractMobileOnly(clientObj.contact);
     const clientPan = extractPanFromGst(gstStr);
