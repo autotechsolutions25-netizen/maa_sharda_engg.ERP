@@ -1,6 +1,17 @@
 // =========================================================================
-// MODULE 2: CLI01 - CLIENTS & VENDORS MASTER (WITH EDIT & DELETE)
+// MODULE 2: CLI01 - CLIENTS & VENDORS MASTER (WITH STATE, EDIT & DELETE)
 // =========================================================================
+function autoSelectStateFromGst(gstVal) {
+    const clean = (gstVal || '').trim();
+    if (clean.length >= 2 && /^\d{2}/.test(clean)) {
+        const code = clean.substring(0, 2);
+        const sel = document.getElementById('p-state');
+        if (!sel) return;
+        const opt = Array.from(sel.options).find(o => o.value.startsWith(code + '|'));
+        if (opt) sel.value = opt.value;
+    }
+}
+
 async function renderParties() {
     const listEl = document.getElementById('party-list');
     if (!listEl) return;
@@ -16,7 +27,10 @@ async function renderParties() {
         <tr class="hover:bg-slate-50">
             <td class="p-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${p.type === 'CLIENT' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}">${p.type}</span></td>
             <td class="p-3 font-bold">${p.name}<br><span class="text-xs text-slate-400 font-normal">${p.contact || ''}</span></td>
-            <td class="p-3 font-mono text-xs">${p.gst || 'Unregistered'}</td>
+            <td class="p-3 font-mono text-xs">
+                ${p.gst || 'Unregistered'}
+                <span class="block text-[11px] font-sans font-semibold text-blue-700 mt-0.5">${p.state || '-'}${p.state_code ? ' (' + p.state_code + ')' : ''}</span>
+            </td>
             <td class="p-3 text-xs text-slate-600">${p.addr || ''}</td>
             <td class="p-3 text-center whitespace-nowrap">
                 <button onclick="editParty('${p.id}')" class="text-blue-600 hover:text-blue-800 mr-3" title="Edit">
@@ -34,6 +48,14 @@ async function saveParty(e) {
     e.preventDefault();
     const id = document.getElementById('p-id').value;
     const btn = document.getElementById('btn-save-party');
+    const stateVal = document.getElementById('p-state').value;
+    if (!stateVal) {
+        alert('Kripya State select karein!');
+        return;
+    }
+
+    const [state_code, state] = stateVal.split('|');
+
     btn.innerText = 'Saving...';
     btn.disabled = true;
 
@@ -41,17 +63,17 @@ async function saveParty(e) {
         type: document.getElementById('p-type').value,
         name: document.getElementById('p-name').value.trim(),
         gst: document.getElementById('p-gst').value.trim().toUpperCase(),
+        state: state,
+        state_code: state_code,
         addr: document.getElementById('p-addr').value.trim(),
         contact: document.getElementById('p-contact').value.trim()
     };
 
     let error;
     if (id) {
-        // Update existing party
         const res = await sb.from('parties').update(payload).eq('id', id);
         error = res.error;
     } else {
-        // Insert new party
         const res = await sb.from('parties').insert([payload]);
         error = res.error;
     }
@@ -75,6 +97,18 @@ function editParty(id) {
     document.getElementById('p-type').value = p.type || 'CLIENT';
     document.getElementById('p-name').value = p.name || '';
     document.getElementById('p-gst').value = p.gst || '';
+
+    const sel = document.getElementById('p-state');
+    if (sel) {
+        if (p.state_code && p.state) {
+            sel.value = `${p.state_code}|${p.state}`;
+        } else if (p.gst && /^\d{2}/.test(p.gst)) {
+            autoSelectStateFromGst(p.gst);
+        } else {
+            sel.value = '';
+        }
+    }
+
     document.getElementById('p-addr').value = p.addr || '';
     document.getElementById('p-contact').value = p.contact || '';
 
@@ -90,6 +124,7 @@ function resetPartyForm() {
     document.getElementById('p-type').value = 'CLIENT';
     document.getElementById('p-name').value = '';
     document.getElementById('p-gst').value = '';
+    document.getElementById('p-state').value = '';
     document.getElementById('p-addr').value = '';
     document.getElementById('p-contact').value = '';
 
